@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B마트 SCM 일일 핵심지표 — 2026-06-03 스냅샷</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  background: #0d141f; color: #e6edf7; font-size: 13px; padding: 20px 22px;
+}
+.header { display: flex; flex-direction: column; gap: 5px; margin-bottom: 18px; }
+.header h1 { font-size: 22px; font-weight: 800; color: #ffffff; letter-spacing: -0.4px; }
+.header .sub { font-size: 12.5px; color: #8ea0b8; }
+.section-title { font-size: 14.5px; font-weight: 700; color: #ffffff; margin: 24px 0 10px; display: flex; align-items: center; gap: 8px; }
+.section-title .cond { font-size: 11.5px; font-weight: 500; color: #8ea0b8; }
+.card { background: #151f2d; border: 1px solid #233048; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+
+/* KPI */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.kpi { padding: 11px 13px; }
+.kpi .lbl { font-size: 11px; color: #8ea0b8; font-weight: 600; margin-bottom: 4px; }
+.kpi .val { font-size: 20px; font-weight: 800; color: #ffffff; letter-spacing: -0.3px; }
+.kpi .val .unit { font-size: 11px; font-weight: 600; color: #6e8099; margin-left: 2px; }
+.kpi .delta { font-size: 10.5px; margin-top: 3px; font-weight: 600; }
+.delta.up { color: #ff7a6e; } .delta.down { color: #58a6ff; } .delta.flat { color: #6e8099; }
+.kpi.date-card .val { font-size: 15px; padding-top: 3px; color: #2ee6a8; }
+
+/* Charts */
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.chart-box { padding: 14px 16px 10px; }
+.chart-box h3 { font-size: 12.5px; font-weight: 700; color: #c9d8ec; margin-bottom: 8px; }
+.chart-wrap { position: relative; height: 190px; }
+
+/* Tables */
+.tbl-wrap { overflow: auto; max-height: 560px; border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; white-space: nowrap; font-size: 12px; }
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: #1a2536; color: #aebfd8; font-weight: 700; font-size: 11.5px;
+  padding: 8px 9px; text-align: center; border-right: 1px solid #233048; border-bottom: 1px solid #2c3c58;
+}
+tbody td { padding: 6px 9px; border-bottom: 1px solid #1d2a3d; color: #d4dfee; }
+tbody tr:hover td { background-color: #1b283c !important; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.ctr { text-align: center; }
+td.name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+td.reason { white-space: normal; min-width: 330px; max-width: 430px; background: #16263b; color: #c9d8ec; font-size: 11.5px; line-height: 1.45; }
+td.oos-sum { background: #3d3a14; color: #ffe14d; font-weight: 700; text-align: right; }
+td.late { background: #44202a; color: #ff8a94; font-weight: 700; text-align: center; }
+.cat { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #1a2233; }
+.footer { margin-top: 18px; font-size: 11px; color: #6e8099; text-align: right; }
+.cnt-badge { background: #1d2a3f; color: #2ee6a8; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+.empty-line { font-size: 12px; color: #8ea0b8; padding: 14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 B마트 SCM 일일 핵심지표 대시보드</h1>
+  <div class="sub">기준일: 2026-06-03 (스냅샷 생성: 2026-06-04) · 추이: 2026-05-21 ~ 2026-06-03 · 정적 스냅샷</div>
+</div>
+
+<!-- KPI -->
+<div id="kpiArea" class="card"></div>
+
+<!-- Charts -->
+<div class="chart-grid" id="chartArea" style="display:none;">
+  <div class="card chart-box"><h3>결품률 추이 (최근 2주)</h3><div class="chart-wrap"><canvas id="chartOOS"></canvas></div></div>
+  <div class="card chart-box"><h3>폐기 추이 (최근 2주)</h3><div class="chart-wrap"><canvas id="chartDiscard"></canvas></div></div>
+  <div class="card chart-box"><h3>전사재고금액 추이 (최근 2주)</h3><div class="chart-wrap"><canvas id="chartInv"></canvas></div></div>
+</div>
+
+<!-- 결품 TOP -->
+<div class="section-title">🚨 결품상위 TOP <span class="cond">— S/A등급 · 결품 30건 이상 (전일자)</span> <span class="cnt-badge" id="oosCnt"></span></div>
+<div class="card" id="oosArea"></div>
+
+<!-- 폐기 TOP -->
+<div class="section-title">🗑️ 폐기상위 TOP <span class="cond">— 폐기금액 50만원 이상 (전일자)</span> <span class="cnt-badge" id="discCnt"></span></div>
+<div class="card" id="discArea"></div>
+
+<!-- 재고 TOP -->
+<div class="section-title">📦 재고금액 TOP <span class="cond">— 전사재고 500만원 이상</span> <span class="cnt-badge" id="invCnt"></span></div>
+<div class="card" id="invArea"></div>
+
+<div class="footer" id="loadInfo">데이터 스냅샷: 2026-06-04 조회 (Trino · B마트 SCM 핵심지표) · 기준일 2026-06-03</div>
+
+<script>
+/* ============ 정적 스냅샷 데이터 ============ */
+const TODAY = '2026-06-04';
+const DATA = {
+trend: [
+{"일자":"2026-05-21","GROSS":1856,"폐기금액":50,"폐기율":"2.677","주문수":76806,"재고금액":25838,"SA결품률":"4.888","전체결품률":"7.262"},
+{"일자":"2026-05-22","GROSS":1824,"폐기금액":29,"폐기율":"1.566","주문수":75259,"재고금액":27436,"SA결품률":"4.538","전체결품률":"6.753"},
+{"일자":"2026-05-23","GROSS":2262,"폐기금액":30,"폐기율":"1.341","주문수":89938,"재고금액":27230,"SA결품률":"3.886","전체결품률":"6.335"},
+{"일자":"2026-05-24","GROSS":2527,"폐기금액":29,"폐기율":"1.165","주문수":103142,"재고금액":26163,"SA결품률":"4.124","전체결품률":"6.183"},
+{"일자":"2026-05-25","GROSS":2487,"폐기금액":28,"폐기율":"1.114","주문수":100233,"재고금액":24779,"SA결품률":"6.616","전체결품률":"8.273"},
+{"일자":"2026-05-26","GROSS":1927,"폐기금액":34,"폐기율":"1.761","주문수":79870,"재고금액":25070,"SA결품률":"6.355","전체결품률":"8.641"},
+{"일자":"2026-05-27","GROSS":1783,"폐기금액":33,"폐기율":"1.850","주문수":76684,"재고금액":25080,"SA결품률":"6.035","전체결품률":"8.424"},
+{"일자":"2026-05-28","GROSS":1701,"폐기금액":38,"폐기율":"2.259","주문수":72979,"재고금액":25977,"SA결품률":"5.339","전체결품률":"7.854"},
+{"일자":"2026-05-29","GROSS":1665,"폐기금액":29,"폐기율":"1.750","주문수":70697,"재고금액":27430,"SA결품률":"4.814","전체결품률":"7.264"},
+{"일자":"2026-05-30","GROSS":2271,"폐기금액":31,"폐기율":"1.353","주문수":93570,"재고금액":27150,"SA결품률":"4.390","전체결품률":"7.018"},
+{"일자":"2026-05-31","GROSS":2496,"폐기금액":28,"폐기율":"1.110","주문수":103395,"재고금액":25867,"SA결품률":"4.844","전체결품률":"6.890"},
+{"일자":"2026-06-01","GROSS":2153,"폐기금액":24,"폐기율":"1.130","주문수":85014,"재고금액":25283,"SA결품률":"7.084","전체결품률":"8.585"},
+{"일자":"2026-06-02","GROSS":1952,"폐기금액":29,"폐기율":"1.467","주문수":80938,"재고금액":25952,"SA결품률":"6.386","전체결품률":"8.482"},
+{"일자":"2026-06-03","GROSS":2436,"폐기금액":29,"폐기율":"1.203","주문수":98473,"재고금액":25473,"SA결품률":"6.605","전체결품률":"8.814"}
+],
+oosBase: [
+{"sku_code":"S0013765","depth2":"정육","sku_name":"Olymel 캐나다산 냉장 통삼겹살 1kg","grade":"S","op_type":"신선크로스도킹","oos_cnt":85,"oos_rate":"100.0","ic_oos":69,"cg_oos":16},
+{"sku_code":"S0013557","depth2":"계란/메추리알","sku_name":"신선한 특란 30구","grade":"A","op_type":"신선크로스도킹","oos_cnt":85,"oos_rate":"100.0","ic_oos":69,"cg_oos":16},
+{"sku_code":"A21019097","depth2":"계란/메추리알","sku_name":"[배민이지] 1등급 반숙란 10구","grade":"S","op_type":"신선크로스도킹","oos_cnt":85,"oos_rate":"100.0","ic_oos":69,"cg_oos":16},
+{"sku_code":"A20003442","depth2":"계란/메추리알","sku_name":"[배민이지] 무항생제 백색 대란 30구","grade":"A","op_type":"신선크로스도킹","oos_cnt":85,"oos_rate":"100.0","ic_oos":69,"cg_oos":16},
+{"sku_code":"S0008235","depth2":"계란/메추리알","sku_name":"신선한 자연대란 10구","grade":"A","op_type":"신선크로스도킹","oos_cnt":85,"oos_rate":"100.0","ic_oos":69,"cg_oos":16},
+{"sku_code":"A20004309","depth2":"과일","sku_name":"시원한 부여농협 당도선별 수박 6~7kg","grade":"A","op_type":"신선크로스도킹","oos_cnt":85,"oos_rate":"100.0","ic_oos":69,"cg_oos":16},
+{"sku_code":"S0014441","depth2":"계란/메추리알","sku_name":"[배민이지] 자연방사 난각1번 무항생제 유정란 10구","grade":"S","op_type":"비축낱개","oos_cnt":84,"oos_rate":"98.8","ic_oos":69,"cg_oos":15},
+{"sku_code":"A21012104","depth2":"우유/유제품","sku_name":"그릭데이 그릭요거트 시그니처 100g","grade":"S","op_type":"신선크로스도킹","oos_cnt":84,"oos_rate":"98.8","ic_oos":68,"cg_oos":16},
+{"sku_code":"A21020188","depth2":"정육","sku_name":"THE듬뿍 냉장 허브 시즈닝 칼집 삼겹살 400g","grade":"S","op_type":"신선크로스도킹","oos_cnt":80,"oos_rate":"94.1","ic_oos":65,"cg_oos":15},
+{"sku_code":"S0010032","depth2":"계란/메추리알","sku_name":"신선한 동물복지 유정란 30구","grade":"S","op_type":"신선크로스도킹","oos_cnt":80,"oos_rate":"94.1","ic_oos":69,"cg_oos":11},
+{"sku_code":"A20004308","depth2":"과일","sku_name":"시원한 부여농협 당도선별 수박 5~6kg","grade":"A","op_type":"신선크로스도킹","oos_cnt":80,"oos_rate":"94.1","ic_oos":65,"cg_oos":15},
+{"sku_code":"A20002507","depth2":"계란/메추리알","sku_name":"[배민이지] 무항생제 특란 20구","grade":"A","op_type":"신선크로스도킹","oos_cnt":79,"oos_rate":"92.9","ic_oos":66,"cg_oos":13},
+{"sku_code":"A20003181","depth2":"과일","sku_name":"MANNADA 미국산 체리 300g (특)","grade":"S","op_type":"신선크로스도킹","oos_cnt":79,"oos_rate":"92.9","ic_oos":65,"cg_oos":14},
+{"sku_code":"S0016286","depth2":"헤어/바디/쉐이빙/구강","sku_name":"온더바디 코튼풋 발을씻자 풋샴푸 선물세트(385ml 용기2ea+500ml 리필1ea)","grade":"S","op_type":"비축낱개","oos_cnt":78,"oos_rate":"91.8","ic_oos":62,"cg_oos":16},
+{"sku_code":"A20002253","depth2":"계란/메추리알","sku_name":"양지뜨레 무항생제 대란 30구","grade":"S","op_type":"신선크로스도킹","oos_cnt":76,"oos_rate":"89.4","ic_oos":60,"cg_oos":16},
+{"sku_code":"S0014555","depth2":"계란/메추리알","sku_name":"[배민이지] 무항생제 대란 30구","grade":"A","op_type":"신선크로스도킹","oos_cnt":75,"oos_rate":"88.2","ic_oos":63,"cg_oos":12},
+{"sku_code":"S0016512","depth2":"과자/시리얼/초콜릿","sku_name":"홋카이도 저지밀크푸딩 110g","grade":"A","op_type":"비축낱개","oos_cnt":74,"oos_rate":"87.1","ic_oos":58,"cg_oos":16},
+{"sku_code":"A20004002","depth2":"정육","sku_name":"THE듬뿍 언양식 소불고기 400g","grade":"S","op_type":"신선크로스도킹","oos_cnt":71,"oos_rate":"83.5","ic_oos":55,"cg_oos":16},
+{"sku_code":"A21009929","depth2":"생수/음료/커피/차","sku_name":"아이시스 8.0 2L","grade":"S","op_type":"비축박스","oos_cnt":70,"oos_rate":"82.4","ic_oos":68,"cg_oos":2},
+{"sku_code":"A21014544","depth2":"조미료/소스/통조림","sku_name":"에스비 생와사비 43g","grade":"A","op_type":"비축낱개","oos_cnt":70,"oos_rate":"82.4","ic_oos":62,"cg_oos":8},
+{"sku_code":"S0009222","depth2":"계란/메추리알","sku_name":"신선한 무항생제 대란 30구","grade":"A","op_type":"신선크로스도킹","oos_cnt":69,"oos_rate":"81.2","ic_oos":67,"cg_oos":2},
+{"sku_code":"S0008493","depth2":"주방/일회용품","sku_name":"오늘쓰는 일회용 젓가락 30개입","grade":"A","op_type":"비축낱개","oos_cnt":68,"oos_rate":"82.9","ic_oos":60,"cg_oos":8},
+{"sku_code":"S0007849","depth2":"채소","sku_name":"금성농산 국내산 햇감자 500g(3~5입)","grade":"A","op_type":"신선크로스도킹","oos_cnt":68,"oos_rate":"80.0","ic_oos":58,"cg_oos":10},
+{"sku_code":"A20002508","depth2":"계란/메추리알","sku_name":"[배민이지] 무항생제 특란 10구","grade":"A","op_type":"신선크로스도킹","oos_cnt":68,"oos_rate":"80.0","ic_oos":61,"cg_oos":7},
+{"sku_code":"A21020821","depth2":"우유/유제품","sku_name":"한국야쿠르트 1971 750ml (대용량)","grade":"A","op_type":"신선크로스도킹","oos_cnt":67,"oos_rate":"78.8","ic_oos":53,"cg_oos":14},
+{"sku_code":"S0006937","depth2":"생수/음료/커피/차","sku_name":"더 빅토리아 청귤맛 500ml","grade":"A","op_type":"비축박스","oos_cnt":67,"oos_rate":"78.8","ic_oos":52,"cg_oos":15},
+{"sku_code":"S0004837","depth2":"화장지/생리대/물티슈","sku_name":"크리넥스 코튼클린 저자극 72매 40gsm","grade":"S","op_type":"비축박스","oos_cnt":66,"oos_rate":"77.6","ic_oos":66,"cg_oos":0},
+{"sku_code":"S0010836","depth2":"헤어/바디/쉐이빙/구강","sku_name":"헤드앤숄더 가려운 두피 케어 샴푸 550ml","grade":"A","op_type":"비축낱개","oos_cnt":65,"oos_rate":"89.0","ic_oos":61,"cg_oos":4},
+{"sku_code":"A20000258","depth2":"채소","sku_name":"맑은물에 맑은콩 순두부 400g","grade":"A","op_type":"신선크로스도킹","oos_cnt":63,"oos_rate":"74.1","ic_oos":49,"cg_oos":14},
+{"sku_code":"S0016311","depth2":"뷰티/클렌징/선케어","sku_name":"듀이트리 AC 딥 열감 진정 마스크 1매","grade":"A","op_type":"비축낱개","oos_cnt":62,"oos_rate":"72.9","ic_oos":62,"cg_oos":0},
+{"sku_code":"A38001330","depth2":"헤어/바디/쉐이빙/구강","sku_name":"온더바디 코튼풋 발을씻자 풋샴푸 레몬향 385ml","grade":"A","op_type":"비축낱개","oos_cnt":62,"oos_rate":"72.9","ic_oos":62,"cg_oos":0},
+{"sku_code":"S0010033","depth2":"계란/메추리알","sku_name":"신선한 자연방사 무항생제 1번 유정란 10구","grade":"A","op_type":"신선크로스도킹","oos_cnt":62,"oos_rate":"72.9","ic_oos":48,"cg_oos":14},
+{"sku_code":"A38006043","depth2":"화장지/생리대/물티슈","sku_name":"네이즈 베이직(캡) 100매 40gsm","grade":"S","op_type":"비축박스","oos_cnt":62,"oos_rate":"96.9","ic_oos":46,"cg_oos":16},
+{"sku_code":"S0008685","depth2":"계란/메추리알","sku_name":"CJ 1등급 무항생제 백색란 25구","grade":"A","op_type":"신선크로스도킹","oos_cnt":62,"oos_rate":"72.9","ic_oos":58,"cg_oos":4},
+{"sku_code":"S0010721","depth2":"정육","sku_name":"킬로미트 양념 칼집 왕목살구이 1kg","grade":"A","op_type":"신선크로스도킹","oos_cnt":61,"oos_rate":"71.8","ic_oos":51,"cg_oos":10},
+{"sku_code":"S0011064","depth2":"아이스크림/얼음","sku_name":"라라스윗 미니생초코 바닐라빈 아이스크림 10개 380ml","grade":"A","op_type":"비축박스","oos_cnt":60,"oos_rate":"70.6","ic_oos":51,"cg_oos":9},
+{"sku_code":"S0009153","depth2":"정육","sku_name":"킬로미트 냉장 한돈 고추장 제육불고기 1kg","grade":"A","op_type":"신선크로스도킹","oos_cnt":60,"oos_rate":"70.6","ic_oos":48,"cg_oos":12},
+{"sku_code":"A20000934","depth2":"정육","sku_name":"무항생제 한돈 냉장 앞다리 덩어리 600g(1등급이상 암퇘지)","grade":"A","op_type":"신선크로스도킹","oos_cnt":59,"oos_rate":"69.4","ic_oos":46,"cg_oos":13},
+{"sku_code":"S0008659","depth2":"우유/유제품","sku_name":"모짜렐라 피자치즈 200g (50g×4입)","grade":"A","op_type":"비축박스","oos_cnt":59,"oos_rate":"69.4","ic_oos":51,"cg_oos":8},
+{"sku_code":"A21015503","depth2":"요리/안주/반찬","sku_name":"고래사 야채가득 사각어묵 225g","grade":"S","op_type":"크로스도킹","oos_cnt":58,"oos_rate":"68.2","ic_oos":47,"cg_oos":11},
+{"sku_code":"A21020914","depth2":"수산","sku_name":"지금바다 냉장 대광어 지느러미회 100g","grade":"S","op_type":"신선크로스도킹","oos_cnt":58,"oos_rate":"68.2","ic_oos":48,"cg_oos":10},
+{"sku_code":"A21011502","depth2":"과자/시리얼/초콜릿","sku_name":"오리온 예감 치즈 12입 204g","grade":"S","op_type":"비축박스","oos_cnt":57,"oos_rate":"67.1","ic_oos":56,"cg_oos":1},
+{"sku_code":"A21012105","depth2":"우유/유제품","sku_name":"그릭데이 그릭요거트 라이트 100g","grade":"A","op_type":"크로스도킹","oos_cnt":56,"oos_rate":"65.9","ic_oos":46,"cg_oos":10},
+{"sku_code":"S0001878","depth2":"빵/떡/잼","sku_name":"아티제 버터롤 250g","grade":"A","op_type":"신선크로스도킹","oos_cnt":55,"oos_rate":"100.0","ic_oos":55,"cg_oos":0},
+{"sku_code":"A20001705","depth2":"과일","sku_name":"GAP 성주농협 당도선별 참외 1kg (3~5입)","grade":"S","op_type":"신선크로스도킹","oos_cnt":53,"oos_rate":"62.4","ic_oos":45,"cg_oos":8},
+{"sku_code":"S0005496","depth2":"우유/유제품","sku_name":"패밀리요구르트 750ml (대용량)","grade":"A","op_type":"신선크로스도킹","oos_cnt":52,"oos_rate":"61.2","ic_oos":36,"cg_oos":16},
+{"sku_code":"A21020279","depth2":"수산","sku_name":"광천김 프리미엄 곱창 도시락김 7g×9봉","grade":"A","op_type":"비축박스","oos_cnt":52,"oos_rate":"61.2","ic_oos":46,"cg_oos":6},
+{"sku_code":"A20003361","depth2":"수산","sku_name":"냉동 흰다리새우살 200g (대/51~70)","grade":"S","op_type":"비축박스","oos_cnt":52,"oos_rate":"61.2","ic_oos":45,"cg_oos":7},
+{"sku_code":"A21006592","depth2":"생수/음료/커피/차","sku_name":"더 빅토리아 파인애플 500ml","grade":"S","op_type":"비축박스","oos_cnt":51,"oos_rate":"60.0","ic_oos":41,"cg_oos":10},
+{"sku_code":"S0001155","depth2":"우유/유제품","sku_name":"상하치즈 모짜렐라 슈레드 200g","grade":"A","op_type":"비축박스","oos_cnt":51,"oos_rate":"60.0","ic_oos":51,"cg_oos":0},
+{"sku_code":"A21014501","depth2":"우유/유제품","sku_name":"[배민이지] 동물복지 무항생제 우유 900ml","grade":"A","op_type":"신선크로스도킹","oos_cnt":50,"oos_rate":"60.2","ic_oos":40,"cg_oos":10},
+{"sku_code":"A21020187","depth2":"정육","sku_name":"THE듬뿍 냉장 허브 시즈닝 칼집 목심살 400g","grade":"A","op_type":"신선크로스도킹","oos_cnt":50,"oos_rate":"58.8","ic_oos":40,"cg_oos":10},
+{"sku_code":"A21021068","depth2":"계란/메추리알","sku_name":"양지뜨레 맥반석 구운란 30구","grade":"S","op_type":"신선크로스도킹","oos_cnt":49,"oos_rate":"62.0","ic_oos":47,"cg_oos":2},
+{"sku_code":"A20000508","depth2":"과일","sku_name":"MANNA 프레쉬컷 파인애플 600g","grade":"S","op_type":"신선크로스도킹","oos_cnt":48,"oos_rate":"56.5","ic_oos":38,"cg_oos":10},
+{"sku_code":"A38001510","depth2":"유아/아동 용품","sku_name":"베베숲 라이트 20매 휴대캡형 1팩","grade":"A","op_type":"비축낱개","oos_cnt":46,"oos_rate":"59.7","ic_oos":46,"cg_oos":0},
+{"sku_code":"A17000094","depth2":"생활가전/용품/잡화","sku_name":"송월 호텔용 수건 150g 진갈색","grade":"A","op_type":"비축낱개","oos_cnt":46,"oos_rate":"54.1","ic_oos":45,"cg_oos":1},
+{"sku_code":"S0008970","depth2":"요리/안주/반찬","sku_name":"더건강한 밥싸먹는햄 60g","grade":"S","op_type":"신선크로스도킹","oos_cnt":45,"oos_rate":"52.9","ic_oos":36,"cg_oos":9},
+{"sku_code":"A20001715","depth2":"과일","sku_name":"GAP 성주농협 당도선별 참외 2kg (5~8입)","grade":"A","op_type":"신선크로스도킹","oos_cnt":45,"oos_rate":"52.9","ic_oos":40,"cg_oos":5},
+{"sku_code":"A21015918","depth2":"우유/유제품","sku_name":"비락 소화가 잘되는 편안한우유 190ml","grade":"S","op_type":"신선크로스도킹","oos_cnt":45,"oos_rate":"52.9","ic_oos":39,"cg_oos":6},
+{"sku_code":"A21013660","depth2":"요리/안주/반찬","sku_name":"농협 참나무로 훈연한 오리훈제 슬라이스 400g (오리 : 국내산)","grade":"A","op_type":"신선크로스도킹","oos_cnt":45,"oos_rate":"52.9","ic_oos":36,"cg_oos":9},
+{"sku_code":"S0008004","depth2":"정육","sku_name":"도드람한돈 냉장 삼겹살 구이용 700g","grade":"A","op_type":"신선크로스도킹","oos_cnt":44,"oos_rate":"51.8","ic_oos":35,"cg_oos":9},
+{"sku_code":"S0000447","depth2":"정육","sku_name":"무항생제 닭고기는 신선하림 냉장 닭볶음탕 1000g","grade":"S","op_type":"신선크로스도킹","oos_cnt":43,"oos_rate":"50.6","ic_oos":35,"cg_oos":8},
+{"sku_code":"S0016632","depth2":"아이스크림/얼음","sku_name":"서울우유 저지밀크콘 150ml","grade":"A","op_type":"비축낱개","oos_cnt":43,"oos_rate":"50.6","ic_oos":39,"cg_oos":4},
+{"sku_code":"A21018601","depth2":"빵/떡/잼","sku_name":"밀도 리치식빵 480g","grade":"S","op_type":"신선크로스도킹","oos_cnt":42,"oos_rate":"49.4","ic_oos":30,"cg_oos":12},
+{"sku_code":"S0013275","depth2":"요리/안주/반찬","sku_name":"한성 크래미 90g","grade":"S","op_type":"크로스도킹","oos_cnt":42,"oos_rate":"49.4","ic_oos":37,"cg_oos":5},
+{"sku_code":"A21002425","depth2":"라면/면/즉석밥","sku_name":"팔도 도시락 86g","grade":"S","op_type":"비축박스","oos_cnt":42,"oos_rate":"49.4","ic_oos":30,"cg_oos":12},
+{"sku_code":"S0014556","depth2":"주방/일회용품","sku_name":"[배민이지] 한장씩 쏙 위생 롤백(대) 30×40cm 200매","grade":"A","op_type":"비축낱개","oos_cnt":42,"oos_rate":"82.4","ic_oos":32,"cg_oos":10},
+{"sku_code":"S0011698","depth2":"생수/음료/커피/차","sku_name":"꼬박꼬밥 고단저당 단백질쉐이크 스윗콘 40g","grade":"A","op_type":"비축낱개","oos_cnt":41,"oos_rate":"48.2","ic_oos":33,"cg_oos":8},
+{"sku_code":"A21018602","depth2":"빵/떡/잼","sku_name":"밀도 호밀잡곡식빵 480g","grade":"S","op_type":"신선크로스도킹","oos_cnt":41,"oos_rate":"48.2","ic_oos":32,"cg_oos":9},
+{"sku_code":"A20002645","depth2":"과일","sku_name":"저탄소 자연 그대로 달콤한 참외 1kg (3~6입)","grade":"A","op_type":"신선크로스도킹","oos_cnt":41,"oos_rate":"48.2","ic_oos":31,"cg_oos":10},
+{"sku_code":"S0007587","depth2":"생수/음료/커피/차","sku_name":"탐스 제로 파인애플 210ml","grade":"A","op_type":"비축낱개","oos_cnt":41,"oos_rate":"48.2","ic_oos":35,"cg_oos":6},
+{"sku_code":"S0012450","depth2":"요리/안주/반찬","sku_name":"한국 농협김치 썰은배추김치400g","grade":"A","op_type":"크로스도킹","oos_cnt":41,"oos_rate":"48.2","ic_oos":32,"cg_oos":9},
+{"sku_code":"A21010996","depth2":"빵/떡/잼","sku_name":"도제식빵 생 우유 식빵 600g","grade":"S","op_type":"신선크로스도킹","oos_cnt":41,"oos_rate":"48.2","ic_oos":35,"cg_oos":6},
+{"sku_code":"S0003154","depth2":"요리/안주/반찬","sku_name":"비비고 순살 가자미 구이 60g","grade":"S","op_type":"비축낱개","oos_cnt":41,"oos_rate":"48.2","ic_oos":38,"cg_oos":3},
+{"sku_code":"S0006230","depth2":"우유/유제품","sku_name":"빙그레 바나나맛우유 무가당 240ml 4입","grade":"A","op_type":"크로스도킹","oos_cnt":41,"oos_rate":"48.2","ic_oos":34,"cg_oos":7},
+{"sku_code":"S0007666","depth2":"화장지/생리대/물티슈","sku_name":"베스토 데일리 물티슈 80매 50gsm","grade":"S","op_type":"비축박스","oos_cnt":40,"oos_rate":"47.1","ic_oos":36,"cg_oos":4},
+{"sku_code":"A38003429","depth2":"화장지/생리대/물티슈","sku_name":"좋은느낌 유기농 100%순면 롱 라이너 36매","grade":"A","op_type":"비축낱개","oos_cnt":40,"oos_rate":"50.6","ic_oos":34,"cg_oos":6},
+{"sku_code":"A38006430","depth2":"건강/패션/시즌용품","sku_name":"마른파이브 에어그램 데일리 노라인 심리스 햄라인 팬티 블랙 L","grade":"A","op_type":"비축낱개","oos_cnt":40,"oos_rate":"47.1","ic_oos":36,"cg_oos":4},
+{"sku_code":"S0005179","depth2":"우유/유제품","sku_name":"상하목장 유기농 우유 오리지널 750ml","grade":"A","op_type":"신선크로스도킹","oos_cnt":40,"oos_rate":"47.1","ic_oos":35,"cg_oos":5},
+{"sku_code":"A21018456","depth2":"요리/안주/반찬","sku_name":"대복 매운 실비김치 1.5kg","grade":"A","op_type":"크로스도킹","oos_cnt":39,"oos_rate":"45.9","ic_oos":32,"cg_oos":7},
+{"sku_code":"S0013262","depth2":"요리/안주/반찬","sku_name":"아빠식당 황기품은 순살족발 300g","grade":"A","op_type":"크로스도킹","oos_cnt":39,"oos_rate":"45.9","ic_oos":33,"cg_oos":6},
+{"sku_code":"S0012392","depth2":"요리/안주/반찬","sku_name":"비비고 썰은 배추김치 1.2kg (용기)","grade":"A","op_type":"신선크로스도킹","oos_cnt":39,"oos_rate":"45.9","ic_oos":29,"cg_oos":10},
+{"sku_code":"S0008288","depth2":"정육","sku_name":"도드람한돈 냉장 오겹살(미박 삼겹살) 구이용 400g","grade":"A","op_type":"신선크로스도킹","oos_cnt":38,"oos_rate":"44.7","ic_oos":25,"cg_oos":13},
+{"sku_code":"S0008779","depth2":"조미료/소스/통조림","sku_name":"드로게리아 핑크소금 그라인더 90g","grade":"A","op_type":"비축낱개","oos_cnt":38,"oos_rate":"69.1","ic_oos":38,"cg_oos":0},
+{"sku_code":"S0015116","depth2":"뷰티/클렌징/선케어","sku_name":"셀퓨전씨 포스트 알파 시카 쿨링 마스크 5매","grade":"A","op_type":"비축낱개","oos_cnt":38,"oos_rate":"44.7","ic_oos":36,"cg_oos":2},
+{"sku_code":"A21006178","depth2":"우유/유제품","sku_name":"매일두유 99.9 950ml","grade":"A","op_type":"비축박스","oos_cnt":37,"oos_rate":"43.5","ic_oos":27,"cg_oos":10},
+{"sku_code":"S0000765","depth2":"건강/다이어트","sku_name":"닭신 저당 닭가슴살 소떡소떡 105g","grade":"A","op_type":"비축낱개","oos_cnt":37,"oos_rate":"52.1","ic_oos":35,"cg_oos":2},
+{"sku_code":"A38000417","depth2":"헤어/바디/쉐이빙/구강","sku_name":"도루코 페이스4 휴대용 면도기 1P","grade":"A","op_type":"비축낱개","oos_cnt":36,"oos_rate":"67.9","ic_oos":32,"cg_oos":4},
+{"sku_code":"A20002162","depth2":"채소","sku_name":"밀양 GAP 오이맛 고추 200g","grade":"A","op_type":"신선크로스도킹","oos_cnt":36,"oos_rate":"42.4","ic_oos":30,"cg_oos":6},
+{"sku_code":"S0008579","depth2":"우유/유제품","sku_name":"풀무원다논 그릭요거트 콩포트 블루베리 140g 2입","grade":"A","op_type":"크로스도킹","oos_cnt":35,"oos_rate":"41.2","ic_oos":29,"cg_oos":6},
+{"sku_code":"S0013148","depth2":"화장지/생리대/물티슈","sku_name":"생활공작소 뽑아쓰는 대나무 키친타올 베이직 100매","grade":"A","op_type":"비축낱개","oos_cnt":35,"oos_rate":"63.6","ic_oos":35,"cg_oos":0},
+{"sku_code":"A21021749","depth2":"요리/안주/반찬","sku_name":"대복 매운 실비 파김치 350g","grade":"A","op_type":"신선크로스도킹","oos_cnt":34,"oos_rate":"40.0","ic_oos":28,"cg_oos":6},
+{"sku_code":"A20002179","depth2":"과일","sku_name":"모두유통 완숙토마토 1.2kg","grade":"S","op_type":"신선크로스도킹","oos_cnt":34,"oos_rate":"40.0","ic_oos":25,"cg_oos":9},
+{"sku_code":"S0015354","depth2":"정육","sku_name":"[배민이지] 한돈 냉장 고추장 불고기 1인분 180g","grade":"A","op_type":"신선크로스도킹","oos_cnt":34,"oos_rate":"40.0","ic_oos":23,"cg_oos":11},
+{"sku_code":"S0001879","depth2":"빵/떡/잼","sku_name":"아티제 식빵의 정석 450g","grade":"S","op_type":"신선크로스도킹","oos_cnt":34,"oos_rate":"61.8","ic_oos":34,"cg_oos":0},
+{"sku_code":"S0016325","depth2":"빵/떡/잼","sku_name":"릿치스밀 미니 생초코파이 45g","grade":"S","op_type":"비축낱개","oos_cnt":34,"oos_rate":"40.0","ic_oos":33,"cg_oos":1},
+{"sku_code":"S0015794","depth2":"과자/시리얼/초콜릿","sku_name":"오리온 단백질칩 해물야끼소바맛 60g","grade":"S","op_type":"비축낱개","oos_cnt":33,"oos_rate":"38.8","ic_oos":17,"cg_oos":16},
+{"sku_code":"S0013758","depth2":"우유/유제품","sku_name":"야쿠르트 XO (120ml×5개입)","grade":"A","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":27,"cg_oos":5},
+{"sku_code":"S0012470","depth2":"요리/안주/반찬","sku_name":"종가 열무김치 400g","grade":"S","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":27,"cg_oos":5},
+{"sku_code":"S0002732","depth2":"우유/유제품","sku_name":"유얼거트 블루베리 그릭요거트 130g","grade":"A","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":28,"cg_oos":4},
+{"sku_code":"S0003925","depth2":"우유/유제품","sku_name":"유얼거트 마시는 블루베리 요거트 190ml","grade":"A","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":26,"cg_oos":6},
+{"sku_code":"A20001501","depth2":"계란/메추리알","sku_name":"양지뜨레 동물복지 유정란 대란 15구","grade":"A","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":26,"cg_oos":6},
+{"sku_code":"A20002138","depth2":"정육","sku_name":"미트엔조이 호주산 냉장 모듬 다짐육 300g","grade":"A","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":23,"cg_oos":9},
+{"sku_code":"A21017889","depth2":"수산","sku_name":"냉장 노르웨이 항공직송 생연어필렛 300g","grade":"A","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":18,"cg_oos":14},
+{"sku_code":"S0006779","depth2":"요리/안주/반찬","sku_name":"북창동 소고기 순두부찌개 620g (냉장)","grade":"S","op_type":"신선크로스도킹","oos_cnt":32,"oos_rate":"37.6","ic_oos":29,"cg_oos":3},
+{"sku_code":"A21017388","depth2":"생수/음료/커피/차","sku_name":"웅진 누룽지차 500ml","grade":"A","op_type":"비축박스","oos_cnt":32,"oos_rate":"37.6","ic_oos":32,"cg_oos":0},
+{"sku_code":"S0015999","depth2":"빵/떡/잼","sku_name":"서울마님 바나나 카스테라 인절미 100g","grade":"A","op_type":"비축박스","oos_cnt":31,"oos_rate":"43.1","ic_oos":31,"cg_oos":0},
+{"sku_code":"A20003284","depth2":"채소","sku_name":"프리미엄 Fresh 친환경 상추깻잎 모듬쌈 120g","grade":"A","op_type":"신선크로스도킹","oos_cnt":31,"oos_rate":"36.5","ic_oos":21,"cg_oos":10},
+{"sku_code":"S0003069","depth2":"우유/유제품","sku_name":"상하목장 유기농 그릭 요거트 파우치 블루베리케일 120g","grade":"A","op_type":"크로스도킹","oos_cnt":31,"oos_rate":"36.5","ic_oos":22,"cg_oos":9},
+{"sku_code":"A38001509","depth2":"유아/아동 용품","sku_name":"베베숲 라이트 80매 캡형 1팩","grade":"A","op_type":"비축박스","oos_cnt":31,"oos_rate":"44.9","ic_oos":31,"cg_oos":0},
+{"sku_code":"A20000594","depth2":"계란/메추리알","sku_name":"[배민이지] 무항생제 대란 10구","grade":"S","op_type":"신선크로스도킹","oos_cnt":31,"oos_rate":"36.5","ic_oos":27,"cg_oos":4},
+{"sku_code":"A21005652","depth2":"우유/유제품","sku_name":"서울우유 짜요짜요 포도 240g(40g×6입)","grade":"S","op_type":"크로스도킹","oos_cnt":31,"oos_rate":"36.5","ic_oos":23,"cg_oos":8},
+{"sku_code":"S0002002","depth2":"요리/안주/반찬","sku_name":"오늘도 와사비 크래미 계란 메밀김밥 290g","grade":"S","op_type":"신선크로스도킹","oos_cnt":30,"oos_rate":"35.3","ic_oos":24,"cg_oos":6},
+{"sku_code":"A21019616","depth2":"요리/안주/반찬","sku_name":"한국농협김치 썰은배추김치 900g","grade":"A","op_type":"크로스도킹","oos_cnt":30,"oos_rate":"35.3","ic_oos":23,"cg_oos":7},
+{"sku_code":"A20001479","depth2":"정육","sku_name":"무항생제 한돈 냉장 통삼겹 600g(1등급 암퇘지 선별)","grade":"S","op_type":"신선크로스도킹","oos_cnt":30,"oos_rate":"35.3","ic_oos":25,"cg_oos":5},
+{"sku_code":"A21003293","depth2":"우유/유제품","sku_name":"매일 우유속에 코코아 300ml","grade":"A","op_type":"크로스도킹","oos_cnt":30,"oos_rate":"35.3","ic_oos":24,"cg_oos":6}
+],
+sellable: [
+{"code":"A17000094","sellable_days":null},{"code":"A21002425","sellable_days":55},{"code":"A38000417","sellable_days":null},{"code":"A21003293","sellable_days":4},{"code":"A20000258","sellable_days":8},{"code":"A21005652","sellable_days":4},{"code":"A38001330","sellable_days":450},{"code":"A38001509","sellable_days":125},{"code":"A38001510","sellable_days":165},{"code":"A20000508","sellable_days":2},{"code":"A21006178","sellable_days":79},{"code":"A20000594","sellable_days":11},{"code":"A21006592","sellable_days":182},{"code":"A38003429","sellable_days":402},{"code":"A21009929","sellable_days":180},{"code":"A20000934","sellable_days":6},{"code":"A21010996","sellable_days":2},{"code":"A21011502","sellable_days":136},{"code":"A20001479","sellable_days":6},{"code":"A20001501","sellable_days":11},{"code":"A21012104","sellable_days":6},{"code":"A21012105","sellable_days":6},{"code":"A20001705","sellable_days":3},{"code":"A20001715","sellable_days":3},{"code":"A21013660","sellable_days":3},{"code":"A20002138","sellable_days":3},{"code":"A20002162","sellable_days":4},{"code":"A20002179","sellable_days":5},{"code":"A21014501","sellable_days":5},{"code":"A21014544","sellable_days":238},{"code":"A20002253","sellable_days":8},{"code":"A21015503","sellable_days":4},{"code":"A20002507","sellable_days":11},{"code":"A20002508","sellable_days":11},{"code":"A21015918","sellable_days":5},{"code":"A20002645","sellable_days":3},{"code":"A21017388","sellable_days":182},{"code":"A21017889","sellable_days":2},{"code":"A20003181","sellable_days":4},{"code":"A21018456","sellable_days":27},{"code":"A20003284","sellable_days":3},{"code":"A21018602","sellable_days":2},{"code":"A21018601","sellable_days":2},{"code":"A20003361","sellable_days":138},{"code":"A21019097","sellable_days":8},{"code":"A20003442","sellable_days":15},{"code":"A38006043","sellable_days":331},{"code":"A21019616","sellable_days":25},{"code":"A21020187","sellable_days":5},{"code":"A21020188","sellable_days":5},{"code":"A21020279","sellable_days":175},{"code":"A20004002","sellable_days":5},{"code":"A21020821","sellable_days":5},{"code":"A21020914","sellable_days":1},{"code":"A21021068","sellable_days":16},{"code":"A38006430","sellable_days":null},{"code":"A21021749","sellable_days":39},{"code":"A20004309","sellable_days":5},{"code":"A20004308","sellable_days":5},{"code":"S0000447","sellable_days":4},{"code":"S0000765","sellable_days":145},{"code":"S0001155","sellable_days":45},{"code":"S0001878","sellable_days":1},{"code":"S0001879","sellable_days":2},{"code":"S0002002","sellable_days":2},{"code":"S0002732","sellable_days":6},{"code":"S0003069","sellable_days":6},{"code":"S0003154","sellable_days":11},{"code":"S0003925","sellable_days":7},{"code":"S0004837","sellable_days":280},{"code":"S0005179","sellable_days":4},{"code":"S0005496","sellable_days":9},{"code":"S0006230","sellable_days":5},{"code":"S0006779","sellable_days":4},{"code":"S0006937","sellable_days":90},{"code":"S0007587","sellable_days":73},{"code":"S0007666","sellable_days":230},{"code":"S0007849","sellable_days":6},{"code":"S0008004","sellable_days":5},{"code":"S0008235","sellable_days":23},{"code":"S0008288","sellable_days":5},{"code":"S0008493","sellable_days":null},{"code":"S0008579","sellable_days":7},{"code":"S0008659","sellable_days":24},{"code":"S0008685","sellable_days":9},{"code":"S0008779","sellable_days":180},{"code":"S0008970","sellable_days":8},{"code":"S0009153","sellable_days":4},{"code":"S0009222","sellable_days":22},{"code":"S0010032","sellable_days":23},{"code":"S0010033","sellable_days":23},{"code":"S0010721","sellable_days":4},{"code":"S0010836","sellable_days":439},{"code":"S0011064","sellable_days":108},{"code":"S0011698","sellable_days":219},{"code":"S0012450","sellable_days":16},{"code":"S0012392","sellable_days":16},{"code":"S0012470","sellable_days":19},{"code":"S0013148","sellable_days":null},{"code":"S0013262","sellable_days":13},{"code":"S0013275","sellable_days":12},{"code":"S0013557","sellable_days":18},{"code":"S0013758","sellable_days":5},{"code":"S0013765","sellable_days":5},{"code":"S0014441","sellable_days":18},{"code":"S0014555","sellable_days":16},{"code":"S0014556","sellable_days":null},{"code":"S0015116","sellable_days":437},{"code":"S0015354","sellable_days":4},{"code":"S0015794","sellable_days":40},{"code":"S0015999","sellable_days":73},{"code":"S0016286","sellable_days":359},{"code":"S0016311","sellable_days":439},{"code":"S0016325","sellable_days":81},{"code":"S0016512","sellable_days":48},{"code":"S0016632","sellable_days":108}
+],
+delivery: [
+{"sku_code":"S0014555","total_po":15,"ordered":16024,"received":3480,"delivery_rate_2w":21.7,"last_receive_date":"2026-06-02"},
+{"sku_code":"S0013765","total_po":16,"ordered":1540,"received":1390,"delivery_rate_2w":90.3,"last_receive_date":"2026-05-29"},
+{"sku_code":"S0013148","total_po":2,"ordered":729,"received":729,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"A21021749","total_po":4,"ordered":2176,"received":1072,"delivery_rate_2w":49.3,"last_receive_date":"2026-05-27"},
+{"sku_code":"A20002138","total_po":22,"ordered":2436,"received":2166,"delivery_rate_2w":88.9,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21013660","total_po":8,"ordered":1640,"received":1450,"delivery_rate_2w":88.4,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0008004","total_po":20,"ordered":3562,"received":3426,"delivery_rate_2w":96.2,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20001715","total_po":19,"ordered":1143,"received":933,"delivery_rate_2w":81.6,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0009153","total_po":20,"ordered":9336,"received":7744,"delivery_rate_2w":82.9,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0005496","total_po":3,"ordered":3204,"received":2172,"delivery_rate_2w":67.8,"last_receive_date":"2026-05-28"},
+{"sku_code":"S0010836","total_po":1,"ordered":450,"received":450,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"A20000508","total_po":28,"ordered":8672,"received":8096,"delivery_rate_2w":93.4,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20002645","total_po":16,"ordered":9432,"received":9432,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0001155","total_po":11,"ordered":1860,"received":240,"delivery_rate_2w":12.9,"last_receive_date":"2026-06-01"},
+{"sku_code":"A21006178","total_po":8,"ordered":2580,"received":290,"delivery_rate_2w":11.2,"last_receive_date":"2026-05-22"},
+{"sku_code":"A21020914","total_po":24,"ordered":2190,"received":2010,"delivery_rate_2w":91.8,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0003069","total_po":25,"ordered":1356,"received":1032,"delivery_rate_2w":76.1,"last_receive_date":"2026-06-01"},
+{"sku_code":"A21018602","total_po":16,"ordered":2930,"received":2930,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21019616","total_po":8,"ordered":1200,"received":1200,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21015918","total_po":6,"ordered":10968,"received":10968,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21017388","total_po":6,"ordered":4020,"received":2500,"delivery_rate_2w":62.2,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0006779","total_po":28,"ordered":3582,"received":3264,"delivery_rate_2w":91.1,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20003284","total_po":24,"ordered":8355,"received":7350,"delivery_rate_2w":88.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0006230","total_po":22,"ordered":1968,"received":1752,"delivery_rate_2w":89.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21018601","total_po":16,"ordered":4120,"received":4120,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21012104","total_po":12,"ordered":9660,"received":7470,"delivery_rate_2w":77.3,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0008579","total_po":22,"ordered":1452,"received":1356,"delivery_rate_2w":93.4,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20002253","total_po":26,"ordered":41000,"received":14000,"delivery_rate_2w":34.1,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0002002","total_po":28,"ordered":3840,"received":3720,"delivery_rate_2w":96.9,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0008970","total_po":22,"ordered":21120,"received":16710,"delivery_rate_2w":79.1,"last_receive_date":"2026-06-02"},
+{"sku_code":"A21010996","total_po":10,"ordered":1884,"received":1884,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0016311","total_po":1,"ordered":1200,"received":0,"delivery_rate_2w":0.0,"last_receive_date":null},
+{"sku_code":"S0012470","total_po":16,"ordered":2040,"received":1600,"delivery_rate_2w":78.4,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20001705","total_po":28,"ordered":6312,"received":5784,"delivery_rate_2w":91.6,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21003293","total_po":20,"ordered":1204,"received":1064,"delivery_rate_2w":88.4,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21011502","total_po":3,"ordered":3360,"received":2016,"delivery_rate_2w":60.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0001879","total_po":5,"ordered":822,"received":822,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0006937","total_po":5,"ordered":5400,"received":1540,"delivery_rate_2w":28.5,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0013262","total_po":4,"ordered":940,"received":500,"delivery_rate_2w":53.2,"last_receive_date":"2026-05-28"},
+{"sku_code":"A21020187","total_po":12,"ordered":5868,"received":5868,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21017889","total_po":28,"ordered":4920,"received":4590,"delivery_rate_2w":93.3,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0008659","total_po":7,"ordered":3260,"received":920,"delivery_rate_2w":28.2,"last_receive_date":"2026-05-29"},
+{"sku_code":"S0015116","total_po":3,"ordered":840,"received":840,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-29"},
+{"sku_code":"S0004837","total_po":3,"ordered":13140,"received":6940,"delivery_rate_2w":52.8,"last_receive_date":"2026-05-29"},
+{"sku_code":"S0016632","total_po":2,"ordered":1104,"received":1104,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-29"},
+{"sku_code":"S0007587","total_po":2,"ordered":4950,"received":4950,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"A20003361","total_po":4,"ordered":4770,"received":4770,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"A20000258","total_po":28,"ordered":11850,"received":10575,"delivery_rate_2w":89.2,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0012450","total_po":8,"ordered":1450,"received":1450,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20001479","total_po":21,"ordered":2220,"received":2220,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20004308","total_po":26,"ordered":5445,"received":5013,"delivery_rate_2w":92.1,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0015354","total_po":20,"ordered":2712,"received":2664,"delivery_rate_2w":98.2,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0013758","total_po":10,"ordered":1528,"received":1528,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A38006043","total_po":2,"ordered":3100,"received":3100,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0007666","total_po":1,"ordered":5760,"received":5760,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"A20002508","total_po":16,"ordered":23364,"received":3564,"delivery_rate_2w":15.3,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20003181","total_po":22,"ordered":4950,"received":4104,"delivery_rate_2w":82.9,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0010721","total_po":20,"ordered":6496,"received":5128,"delivery_rate_2w":78.9,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0005179","total_po":16,"ordered":1476,"received":1440,"delivery_rate_2w":97.6,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0003925","total_po":4,"ordered":1536,"received":1536,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-30"},
+{"sku_code":"A21012105","total_po":12,"ordered":4296,"received":4296,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0008685","total_po":22,"ordered":56256,"received":13554,"delivery_rate_2w":24.1,"last_receive_date":"2026-06-02"},
+{"sku_code":"A21009929","total_po":1,"ordered":432,"received":432,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-22"},
+{"sku_code":"S0016325","total_po":2,"ordered":3000,"received":3000,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-22"},
+{"sku_code":"A20002162","total_po":27,"ordered":4110,"received":3580,"delivery_rate_2w":87.1,"last_receive_date":"2026-06-03"},
+{"sku_code":"A38001509","total_po":1,"ordered":2270,"received":2270,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21020188","total_po":20,"ordered":16560,"received":15180,"delivery_rate_2w":91.7,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0012392","total_po":8,"ordered":1048,"received":680,"delivery_rate_2w":64.9,"last_receive_date":"2026-05-30"},
+{"sku_code":"S0015999","total_po":2,"ordered":2070,"received":2070,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"S0002732","total_po":8,"ordered":2540,"received":1940,"delivery_rate_2w":76.4,"last_receive_date":"2026-06-02"},
+{"sku_code":"S0009222","total_po":17,"ordered":37320,"received":4430,"delivery_rate_2w":11.9,"last_receive_date":"2026-06-02"},
+{"sku_code":"S0013275","total_po":18,"ordered":6144,"received":5568,"delivery_rate_2w":90.6,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0015794","total_po":3,"ordered":1356,"received":0,"delivery_rate_2w":0.0,"last_receive_date":null},
+{"sku_code":"A38001510","total_po":1,"ordered":2240,"received":2240,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20002179","total_po":28,"ordered":5952,"received":5340,"delivery_rate_2w":89.7,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0000447","total_po":24,"ordered":4824,"received":4376,"delivery_rate_2w":90.7,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0010032","total_po":17,"ordered":13480,"received":3976,"delivery_rate_2w":29.5,"last_receive_date":"2026-06-01"},
+{"sku_code":"A20004309","total_po":28,"ordered":5650,"received":4511,"delivery_rate_2w":79.8,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21005652","total_po":28,"ordered":3610,"received":3170,"delivery_rate_2w":87.8,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21021068","total_po":22,"ordered":11470,"received":999,"delivery_rate_2w":8.7,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21020821","total_po":8,"ordered":810,"received":810,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21015503","total_po":4,"ordered":3000,"received":3000,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-29"},
+{"sku_code":"A20002507","total_po":16,"ordered":20520,"received":1944,"delivery_rate_2w":9.5,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21006592","total_po":8,"ordered":10080,"received":4700,"delivery_rate_2w":46.6,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0003154","total_po":15,"ordered":3636,"received":2808,"delivery_rate_2w":77.2,"last_receive_date":"2026-06-02"},
+{"sku_code":"A20001501","total_po":26,"ordered":33024,"received":7200,"delivery_rate_2w":21.8,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0001878","total_po":5,"ordered":300,"received":300,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0010033","total_po":6,"ordered":9780,"received":3480,"delivery_rate_2w":35.6,"last_receive_date":"2026-06-02"},
+{"sku_code":"S0008288","total_po":16,"ordered":2634,"received":2458,"delivery_rate_2w":93.3,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0007849","total_po":20,"ordered":6080,"received":5260,"delivery_rate_2w":86.5,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0016512","total_po":4,"ordered":1440,"received":1440,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20000594","total_po":16,"ordered":63594,"received":24192,"delivery_rate_2w":38.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A20003442","total_po":12,"ordered":17984,"received":3024,"delivery_rate_2w":16.8,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0014441","total_po":13,"ordered":13125,"received":7635,"delivery_rate_2w":58.2,"last_receive_date":"2026-06-03"},
+{"sku_code":"S0008235","total_po":11,"ordered":28845,"received":7830,"delivery_rate_2w":27.1,"last_receive_date":"2026-06-01"},
+{"sku_code":"A20004002","total_po":12,"ordered":7992,"received":7992,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21020279","total_po":4,"ordered":1960,"received":1960,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"S0013557","total_po":8,"ordered":16208,"received":1280,"delivery_rate_2w":7.9,"last_receive_date":"2026-05-26"},
+{"sku_code":"A20000934","total_po":19,"ordered":3105,"received":3015,"delivery_rate_2w":97.1,"last_receive_date":"2026-06-03"},
+{"sku_code":"A21002425","total_po":1,"ordered":3336,"received":0,"delivery_rate_2w":0.0,"last_receive_date":null},
+{"sku_code":"A38006430","total_po":2,"ordered":600,"received":600,"delivery_rate_2w":100.0,"last_receive_date":"2026-06-02"},
+{"sku_code":"A21014501","total_po":4,"ordered":2160,"received":1095,"delivery_rate_2w":50.7,"last_receive_date":"2026-05-28"},
+{"sku_code":"A21018456","total_po":4,"ordered":1875,"received":897,"delivery_rate_2w":47.8,"last_receive_date":"2026-05-27"},
+{"sku_code":"A38001330","total_po":1,"ordered":144,"received":81,"delivery_rate_2w":56.3,"last_receive_date":"2026-05-22"},
+{"sku_code":"S0011698","total_po":1,"ordered":280,"received":280,"delivery_rate_2w":100.0,"last_receive_date":"2026-05-26"}
+],
+fcstSales: [
+{"sku_code":"A20002138","fcst_qty":200,"sale_qty":131},{"sku_code":"A21020914","fcst_qty":190,"sale_qty":218},{"sku_code":"S0003069","fcst_qty":144,"sale_qty":89},{"sku_code":"S0009153","fcst_qty":1149,"sale_qty":557},{"sku_code":"A20003284","fcst_qty":754,"sale_qty":674},{"sku_code":"S0006230","fcst_qty":141,"sale_qty":152},{"sku_code":"S0014555","fcst_qty":882,"sale_qty":598},{"sku_code":"S0013148","fcst_qty":62,"sale_qty":21},{"sku_code":"S0006779","fcst_qty":249,"sale_qty":243},{"sku_code":"A21006178","fcst_qty":147,"sale_qty":62},{"sku_code":"S0010836","fcst_qty":57,"sale_qty":4},{"sku_code":"S0008004","fcst_qty":121,"sale_qty":143},{"sku_code":"S0005496","fcst_qty":339,"sale_qty":199},{"sku_code":"S0001878","fcst_qty":75,"sale_qty":0},{"sku_code":"A21018456","fcst_qty":181,"sale_qty":121},{"sku_code":"A21014501","fcst_qty":246,"sale_qty":87},{"sku_code":"S0008779","fcst_qty":28,"sale_qty":10},{"sku_code":"S0011698","fcst_qty":80,"sale_qty":28},{"sku_code":"A38006430","fcst_qty":37,"sale_qty":16},{"sku_code":"S0010033","fcst_qty":1148,"sale_qty":307},{"sku_code":"A20003442","fcst_qty":636,"sale_qty":2},{"sku_code":"A20002507","fcst_qty":645,"sale_qty":283},{"sku_code":"A20001501","fcst_qty":718,"sale_qty":586},{"sku_code":"S0013765","fcst_qty":189,"sale_qty":0},{"sku_code":"A21013660","fcst_qty":150,"sale_qty":83},{"sku_code":"A21018602","fcst_qty":227,"sale_qty":270},{"sku_code":"A21015918","fcst_qty":1175,"sale_qty":762},{"sku_code":"A21017388","fcst_qty":93,"sale_qty":71},{"sku_code":"S0011064","fcst_qty":223,"sale_qty":49},{"sku_code":"S0008659","fcst_qty":232,"sale_qty":54},{"sku_code":"A21012104","fcst_qty":809,"sale_qty":17},{"sku_code":"A21003293","fcst_qty":95,"sale_qty":79},{"sku_code":"S0013262","fcst_qty":165,"sale_qty":46},{"sku_code":"S0004837","fcst_qty":1147,"sale_qty":256},{"sku_code":"S0015116","fcst_qty":97,"sale_qty":42},{"sku_code":"S0015354","fcst_qty":184,"sale_qty":236},{"sku_code":"A20001479","fcst_qty":89,"sale_qty":90},{"sku_code":"A38006043","fcst_qty":427,"sale_qty":6},{"sku_code":"S0002002","fcst_qty":141,"sale_qty":234},{"sku_code":"A21010996","fcst_qty":218,"sale_qty":249},{"sku_code":"S0016311","fcst_qty":54,"sale_qty":6},{"sku_code":"A20001705","fcst_qty":561,"sale_qty":331},{"sku_code":"S0012450","fcst_qty":227,"sale_qty":129},{"sku_code":"S0013758","fcst_qty":197,"sale_qty":115},{"sku_code":"A20004308","fcst_qty":448,"sale_qty":460},{"sku_code":"A21014544","fcst_qty":163,"sale_qty":12},{"sku_code":"A21020187","fcst_qty":747,"sale_qty":476},{"sku_code":"S0008493","fcst_qty":104,"sale_qty":7},{"sku_code":"A21011502","fcst_qty":225,"sale_qty":37},{"sku_code":"A38003429","fcst_qty":60,"sale_qty":21},{"sku_code":"A21017889","fcst_qty":228,"sale_qty":323},{"sku_code":"S0007587","fcst_qty":475,"sale_qty":200},{"sku_code":"A20003361","fcst_qty":319,"sale_qty":101},{"sku_code":"S0014556","fcst_qty":121,"sale_qty":5},{"sku_code":"A20000258","fcst_qty":1005,"sale_qty":387},{"sku_code":"S0008970","fcst_qty":877,"sale_qty":709},{"sku_code":"A20002253","fcst_qty":2489,"sale_qty":998},{"sku_code":"S0006937","fcst_qty":95,"sale_qty":50},{"sku_code":"S0001879","fcst_qty":121,"sale_qty":92},{"sku_code":"S0016632","fcst_qty":137,"sale_qty":75},{"sku_code":"S0016286","fcst_qty":5,"sale_qty":1},{"sku_code":"A21015503","fcst_qty":302,"sale_qty":207},{"sku_code":"S0000765","fcst_qty":153,"sale_qty":61},{"sku_code":"S0014441","fcst_qty":2191,"sale_qty":29},{"sku_code":"A38000417","fcst_qty":116,"sale_qty":8},{"sku_code":"A21002425","fcst_qty":340,"sale_qty":12},{"sku_code":"S0013557","fcst_qty":710,"sale_qty":0},{"sku_code":"A21006592","fcst_qty":124,"sale_qty":64},{"sku_code":"S0003154","fcst_qty":377,"sale_qty":106},{"sku_code":"A20004002","fcst_qty":446,"sale_qty":226},{"sku_code":"S0007849","fcst_qty":493,"sale_qty":324},{"sku_code":"A20002508","fcst_qty":699,"sale_qty":428},{"sku_code":"S0012392","fcst_qty":182,"sale_qty":29},{"sku_code":"A21020188","fcst_qty":1641,"sale_qty":297},{"sku_code":"A21019097","fcst_qty":579,"sale_qty":0},{"sku_code":"S0008288","fcst_qty":167,"sale_qty":158},{"sku_code":"A21005652","fcst_qty":320,"sale_qty":266},{"sku_code":"A21021068","fcst_qty":212,"sale_qty":92},{"sku_code":"S0009222","fcst_qty":1256,"sale_qty":740},{"sku_code":"S0015794","fcst_qty":285,"sale_qty":147},{"sku_code":"A21020279","fcst_qty":119,"sale_qty":44},{"sku_code":"A20000594","fcst_qty":2972,"sale_qty":2627},{"sku_code":"S0008235","fcst_qty":953,"sale_qty":5},{"sku_code":"S0016512","fcst_qty":59,"sale_qty":4},{"sku_code":"A20000934","fcst_qty":86,"sale_qty":38},{"sku_code":"A38001330","fcst_qty":73,"sale_qty":14},{"sku_code":"S0005179","fcst_qty":126,"sale_qty":119},{"sku_code":"A20003181","fcst_qty":318,"sale_qty":211},{"sku_code":"S0010721","fcst_qty":1555,"sale_qty":287},{"sku_code":"S0013275","fcst_qty":261,"sale_qty":306},{"sku_code":"A21009929","fcst_qty":173,"sale_qty":39},{"sku_code":"S0015999","fcst_qty":83,"sale_qty":52},{"sku_code":"A21020821","fcst_qty":96,"sale_qty":40},{"sku_code":"A38001510","fcst_qty":148,"sale_qty":52},{"sku_code":"A21021749","fcst_qty":227,"sale_qty":136},{"sku_code":"A21019616","fcst_qty":127,"sale_qty":97},{"sku_code":"A20001715","fcst_qty":115,"sale_qty":103},{"sku_code":"A21018601","fcst_qty":304,"sale_qty":368},{"sku_code":"A20000508","fcst_qty":688,"sale_qty":600},{"sku_code":"S0001155","fcst_qty":159,"sale_qty":39},{"sku_code":"A20002645","fcst_qty":579,"sale_qty":529},{"sku_code":"A17000094","fcst_qty":67,"sale_qty":7},{"sku_code":"S0003925","fcst_qty":179,"sale_qty":123},{"sku_code":"A20004309","fcst_qty":338,"sale_qty":206},{"sku_code":"A20002179","fcst_qty":378,"sale_qty":330},{"sku_code":"S0008579","fcst_qty":169,"sale_qty":100},{"sku_code":"S0007666","fcst_qty":532,"sale_qty":28},{"sku_code":"S0012470","fcst_qty":236,"sale_qty":162},{"sku_code":"A20002162","fcst_qty":404,"sale_qty":280},{"sku_code":"A38001509","fcst_qty":147,"sale_qty":52},{"sku_code":"S0008685","fcst_qty":2238,"sale_qty":1498},{"sku_code":"A21012105","fcst_qty":351,"sale_qty":220},{"sku_code":"S0016325","fcst_qty":273,"sale_qty":120},{"sku_code":"S0002732","fcst_qty":164,"sale_qty":154},{"sku_code":"S0000447","fcst_qty":404,"sale_qty":274},{"sku_code":"S0010032","fcst_qty":579,"sale_qty":16}
+],
+dcStock: [
+{"sku_code":"S0008779","ic_avail":0,"cg_avail":0},{"sku_code":"S0001878","ic_avail":0,"cg_avail":0},{"sku_code":"S0011698","ic_avail":0,"cg_avail":0},{"sku_code":"A38006430","ic_avail":340,"cg_avail":100},{"sku_code":"A21014501","ic_avail":0,"cg_avail":0},{"sku_code":"A21018456","ic_avail":0,"cg_avail":0},{"sku_code":"S0013148","ic_avail":220,"cg_avail":0},{"sku_code":"S0014555","ic_avail":0,"cg_avail":0},{"sku_code":"S0005496","ic_avail":0,"cg_avail":0},{"sku_code":"S0008004","ic_avail":0,"cg_avail":0},{"sku_code":"S0010836","ic_avail":42,"cg_avail":0},{"sku_code":"A21006178","ic_avail":0,"cg_avail":0},{"sku_code":"S0006779","ic_avail":0,"cg_avail":0},{"sku_code":"A20003181","ic_avail":0,"cg_avail":0},{"sku_code":"S0010721","ic_avail":0,"cg_avail":0},{"sku_code":"S0005179","ic_avail":0,"cg_avail":0},{"sku_code":"S0013275","ic_avail":0,"cg_avail":0},{"sku_code":"A21009929","ic_avail":4,"cg_avail":0},{"sku_code":"S0015999","ic_avail":570,"cg_avail":210},{"sku_code":"A21020821","ic_avail":0,"cg_avail":0},{"sku_code":"A38001510","ic_avail":2241,"cg_avail":0},{"sku_code":"A20002138","ic_avail":0,"cg_avail":0},{"sku_code":"S0009153","ic_avail":0,"cg_avail":0},{"sku_code":"A21020914","ic_avail":0,"cg_avail":0},{"sku_code":"S0003069","ic_avail":0,"cg_avail":0},{"sku_code":"A20003284","ic_avail":0,"cg_avail":0},{"sku_code":"S0006230","ic_avail":0,"cg_avail":0},{"sku_code":"S0003925","ic_avail":0,"cg_avail":0},{"sku_code":"A17000094","ic_avail":0,"cg_avail":50},{"sku_code":"A20002179","ic_avail":0,"cg_avail":0},{"sku_code":"A20004309","ic_avail":0,"cg_avail":0},{"sku_code":"S0011064","ic_avail":2,"cg_avail":0},{"sku_code":"A21017388","ic_avail":1420,"cg_avail":60},{"sku_code":"S0013765","ic_avail":0,"cg_avail":0},{"sku_code":"A21013660","ic_avail":0,"cg_avail":0},{"sku_code":"A21018602","ic_avail":0,"cg_avail":0},{"sku_code":"A21015918","ic_avail":0,"cg_avail":0},{"sku_code":"A20000508","ic_avail":0,"cg_avail":0},{"sku_code":"A20002645","ic_avail":216,"cg_avail":0},{"sku_code":"S0001155","ic_avail":0,"cg_avail":60},{"sku_code":"A21018601","ic_avail":0,"cg_avail":0},{"sku_code":"A21021749","ic_avail":0,"cg_avail":0},{"sku_code":"A20001715","ic_avail":0,"cg_avail":0},{"sku_code":"A21019616","ic_avail":0,"cg_avail":0},{"sku_code":"A20000934","ic_avail":0,"cg_avail":0},{"sku_code":"A38001330","ic_avail":0,"cg_avail":83},{"sku_code":"S0016512","ic_avail":480,"cg_avail":0},{"sku_code":"A20000594","ic_avail":0,"cg_avail":0},{"sku_code":"S0008235","ic_avail":0,"cg_avail":0},{"sku_code":"A21020279","ic_avail":736,"cg_avail":128},{"sku_code":"A21019097","ic_avail":0,"cg_avail":0},{"sku_code":"S0008288","ic_avail":0,"cg_avail":0},{"sku_code":"A21006592","ic_avail":1200,"cg_avail":0},{"sku_code":"S0007849","ic_avail":0,"cg_avail":0},{"sku_code":"A20004002","ic_avail":276,"cg_avail":0},{"sku_code":"S0003154","ic_avail":0,"cg_avail":0},{"sku_code":"A21015503","ic_avail":0,"cg_avail":0},{"sku_code":"S0000765","ic_avail":0,"cg_avail":0},{"sku_code":"S0014441","ic_avail":795,"cg_avail":255},{"sku_code":"A21002425","ic_avail":0,"cg_avail":0},{"sku_code":"A38000417","ic_avail":0,"cg_avail":0},{"sku_code":"S0013557","ic_avail":0,"cg_avail":0},{"sku_code":"A20003442","ic_avail":0,"cg_avail":0},{"sku_code":"A20001501","ic_avail":0,"cg_avail":0},{"sku_code":"S0010033","ic_avail":0,"cg_avail":0},{"sku_code":"A20002507","ic_avail":0,"cg_avail":0},{"sku_code":"S0016311","ic_avail":0,"cg_avail":60},{"sku_code":"A20001705","ic_avail":0,"cg_avail":0},{"sku_code":"A21014544","ic_avail":0,"cg_avail":0},{"sku_code":"A21020187","ic_avail":180,"cg_avail":0},{"sku_code":"S0012450","ic_avail":0,"cg_avail":0},{"sku_code":"A20004308","ic_avail":0,"cg_avail":0},{"sku_code":"S0013758","ic_avail":0,"cg_avail":0},{"sku_code":"A21010996","ic_avail":0,"cg_avail":0},{"sku_code":"S0002002","ic_avail":0,"cg_avail":0},{"sku_code":"A21012104","ic_avail":0,"cg_avail":0},{"sku_code":"A21003293","ic_avail":0,"cg_avail":0},{"sku_code":"S0013262","ic_avail":0,"cg_avail":0},{"sku_code":"S0004837","ic_avail":0,"cg_avail":0},{"sku_code":"S0015116","ic_avail":0,"cg_avail":0},{"sku_code":"A20001479","ic_avail":0,"cg_avail":0},{"sku_code":"A38006043","ic_avail":2640,"cg_avail":0},{"sku_code":"S0015354","ic_avail":0,"cg_avail":0},{"sku_code":"S0008659","ic_avail":0,"cg_avail":0},{"sku_code":"S0008579","ic_avail":0,"cg_avail":0},{"sku_code":"S0012470","ic_avail":0,"cg_avail":0},{"sku_code":"S0007666","ic_avail":3520,"cg_avail":0},{"sku_code":"A21012105","ic_avail":0,"cg_avail":0},{"sku_code":"S0008685","ic_avail":0,"cg_avail":0},{"sku_code":"S0016325","ic_avail":0,"cg_avail":0},{"sku_code":"A38001509","ic_avail":2270,"cg_avail":0},{"sku_code":"A20002162","ic_avail":0,"cg_avail":0},{"sku_code":"S0002732","ic_avail":0,"cg_avail":0},{"sku_code":"S0010032","ic_avail":0,"cg_avail":0},{"sku_code":"S0000447","ic_avail":0,"cg_avail":0},{"sku_code":"A21005652","ic_avail":0,"cg_avail":0},{"sku_code":"A21021068","ic_avail":0,"cg_avail":0},{"sku_code":"S0009222","ic_avail":0,"cg_avail":0},{"sku_code":"S0015794","ic_avail":0,"cg_avail":0},{"sku_code":"A21020188","ic_avail":0,"cg_avail":0},{"sku_code":"S0012392","ic_avail":0,"cg_avail":0},{"sku_code":"A20002508","ic_avail":0,"cg_avail":0},{"sku_code":"S0016286","ic_avail":0,"cg_avail":0},{"sku_code":"S0016632","ic_avail":0,"cg_avail":0},{"sku_code":"A20002253","ic_avail":0,"cg_avail":0},{"sku_code":"S0008970","ic_avail":0,"cg_avail":0},{"sku_code":"S0001879","ic_avail":0,"cg_avail":0},{"sku_code":"S0006937","ic_avail":1400,"cg_avail":0},{"sku_code":"S0008493","ic_avail":0,"cg_avail":0},{"sku_code":"A21011502","ic_avail":2016,"cg_avail":32},{"sku_code":"A21017889","ic_avail":0,"cg_avail":0},{"sku_code":"S0007587","ic_avail":3534,"cg_avail":0},{"sku_code":"A20003361","ic_avail":2040,"cg_avail":370},{"sku_code":"A20000258","ic_avail":0,"cg_avail":0},{"sku_code":"S0014556","ic_avail":0,"cg_avail":0},{"sku_code":"A38003429","ic_avail":0,"cg_avail":0}
+],
+ppc: [
+{"sku_code":"A21012104","from_dc":"인천","dest_ppc":69,"total_qty":1500},{"sku_code":"S0013758","from_dc":"인천","dest_ppc":62,"total_qty":199},{"sku_code":"S0009153","from_dc":"칠곡","dest_ppc":16,"total_qty":248},{"sku_code":"A20003361","from_dc":"인천","dest_ppc":56,"total_qty":880},{"sku_code":"A21018602","from_dc":"인천","dest_ppc":69,"total_qty":300},{"sku_code":"A21021068","from_dc":"인천","dest_ppc":69,"total_qty":90},{"sku_code":"S0006779","from_dc":"인천","dest_ppc":64,"total_qty":222},{"sku_code":"S0008004","from_dc":"인천","dest_ppc":62,"total_qty":146},{"sku_code":"S0002002","from_dc":"인천","dest_ppc":43,"total_qty":96},{"sku_code":"A21005652","from_dc":"인천","dest_ppc":59,"total_qty":320},{"sku_code":"A20002507","from_dc":"인천","dest_ppc":69,"total_qty":240},{"sku_code":"S0000447","from_dc":"인천","dest_ppc":67,"total_qty":257},{"sku_code":"S0003154","from_dc":"칠곡","dest_ppc":10,"total_qty":90},{"sku_code":"A20000508","from_dc":"칠곡","dest_ppc":16,"total_qty":40},{"sku_code":"S0015354","from_dc":"인천","dest_ppc":69,"total_qty":420},{"sku_code":"A20000934","from_dc":"칠곡","dest_ppc":16,"total_qty":30},{"sku_code":"A21013660","from_dc":"칠곡","dest_ppc":13,"total_qty":40},{"sku_code":"A20000594","from_dc":"인천","dest_ppc":69,"total_qty":2268},{"sku_code":"A20002179","from_dc":"칠곡","dest_ppc":16,"total_qty":54},{"sku_code":"A20001501","from_dc":"칠곡","dest_ppc":16,"total_qty":60},{"sku_code":"S0004837","from_dc":"칠곡","dest_ppc":2,"total_qty":30},{"sku_code":"S0014441","from_dc":"인천","dest_ppc":69,"total_qty":946},{"sku_code":"S0010721","from_dc":"칠곡","dest_ppc":16,"total_qty":200},{"sku_code":"A21018601","from_dc":"칠곡","dest_ppc":16,"total_qty":50},{"sku_code":"A21017388","from_dc":"칠곡","dest_ppc":1,"total_qty":20},{"sku_code":"A20003442","from_dc":"인천","dest_ppc":69,"total_qty":448},{"sku_code":"A20002138","from_dc":"인천","dest_ppc":68,"total_qty":270},{"sku_code":"A20002508","from_dc":"칠곡","dest_ppc":16,"total_qty":54},{"sku_code":"S0015999","from_dc":"인천","dest_ppc":47,"total_qty":1410},{"sku_code":"S0008288","from_dc":"칠곡","dest_ppc":15,"total_qty":32},{"sku_code":"S0012470","from_dc":"칠곡","dest_ppc":11,"total_qty":30},{"sku_code":"S0003154","from_dc":"인천","dest_ppc":60,"total_qty":684},{"sku_code":"A21003293","from_dc":"인천","dest_ppc":37,"total_qty":84},{"sku_code":"A21015918","from_dc":"인천","dest_ppc":68,"total_qty":2112},{"sku_code":"A20004002","from_dc":"인천","dest_ppc":69,"total_qty":1128},{"sku_code":"A20001705","from_dc":"인천","dest_ppc":69,"total_qty":648},{"sku_code":"A21017889","from_dc":"인천","dest_ppc":69,"total_qty":300},{"sku_code":"A21020914","from_dc":"칠곡","dest_ppc":11,"total_qty":30},{"sku_code":"S0015354","from_dc":"칠곡","dest_ppc":16,"total_qty":84},{"sku_code":"A20000258","from_dc":"칠곡","dest_ppc":16,"total_qty":270},{"sku_code":"S0012450","from_dc":"칠곡","dest_ppc":4,"total_qty":10},{"sku_code":"A20000258","from_dc":"인천","dest_ppc":69,"total_qty":1695},{"sku_code":"A21012105","from_dc":"칠곡","dest_ppc":16,"total_qty":108},{"sku_code":"S0008004","from_dc":"칠곡","dest_ppc":11,"total_qty":12},{"sku_code":"S0008579","from_dc":"인천","dest_ppc":36,"total_qty":66},{"sku_code":"A21012105","from_dc":"인천","dest_ppc":62,"total_qty":672},{"sku_code":"A21017889","from_dc":"칠곡","dest_ppc":15,"total_qty":30},{"sku_code":"A21020188","from_dc":"인천","dest_ppc":69,"total_qty":2292},{"sku_code":"A20002179","from_dc":"인천","dest_ppc":69,"total_qty":540},{"sku_code":"A21020188","from_dc":"칠곡","dest_ppc":16,"total_qty":444},{"sku_code":"A21020279","from_dc":"인천","dest_ppc":60,"total_qty":496},{"sku_code":"A20004309","from_dc":"인천","dest_ppc":69,"total_qty":848},{"sku_code":"A21019616","from_dc":"칠곡","dest_ppc":5,"total_qty":10},{"sku_code":"A20002253","from_dc":"칠곡","dest_ppc":14,"total_qty":112},{"sku_code":"S0005179","from_dc":"인천","dest_ppc":53,"total_qty":144},{"sku_code":"A21020914","from_dc":"인천","dest_ppc":69,"total_qty":150},{"sku_code":"S0001879","from_dc":"인천","dest_ppc":55,"total_qty":156},{"sku_code":"S0005179","from_dc":"칠곡","dest_ppc":9,"total_qty":12},{"sku_code":"A38001330","from_dc":"칠곡","dest_ppc":1,"total_qty":3},{"sku_code":"S0010836","from_dc":"인천","dest_ppc":69,"total_qty":408},{"sku_code":"S0007849","from_dc":"인천","dest_ppc":69,"total_qty":960},{"sku_code":"S0006230","from_dc":"칠곡","dest_ppc":5,"total_qty":8},{"sku_code":"A20004309","from_dc":"칠곡","dest_ppc":16,"total_qty":116},{"sku_code":"S0012450","from_dc":"인천","dest_ppc":19,"total_qty":60},{"sku_code":"S0008970","from_dc":"인천","dest_ppc":2,"total_qty":9},{"sku_code":"A20000508","from_dc":"인천","dest_ppc":69,"total_qty":360},{"sku_code":"A20001501","from_dc":"인천","dest_ppc":69,"total_qty":540},{"sku_code":"S0001155","from_dc":"칠곡","dest_ppc":4,"total_qty":40},{"sku_code":"A20003284","from_dc":"칠곡","dest_ppc":16,"total_qty":105},{"sku_code":"S0008579","from_dc":"칠곡","dest_ppc":5,"total_qty":12},{"sku_code":"S0004837","from_dc":"인천","dest_ppc":1,"total_qty":10},{"sku_code":"A21020821","from_dc":"인천","dest_ppc":65,"total_qty":170},{"sku_code":"A21018601","from_dc":"인천","dest_ppc":69,"total_qty":420},{"sku_code":"A21013660","from_dc":"인천","dest_ppc":55,"total_qty":230},{"sku_code":"A20000934","from_dc":"인천","dest_ppc":64,"total_qty":165},{"sku_code":"A20004002","from_dc":"칠곡","dest_ppc":16,"total_qty":216},{"sku_code":"S0013758","from_dc":"칠곡","dest_ppc":7,"total_qty":16},{"sku_code":"S0006230","from_dc":"인천","dest_ppc":58,"total_qty":137},{"sku_code":"A21021068","from_dc":"칠곡","dest_ppc":10,"total_qty":10},{"sku_code":"A20002507","from_dc":"칠곡","dest_ppc":16,"total_qty":48},{"sku_code":"A21012104","from_dc":"칠곡","dest_ppc":15,"total_qty":150},{"sku_code":"A21010996","from_dc":"인천","dest_ppc":69,"total_qty":276},{"sku_code":"A20003284","from_dc":"인천","dest_ppc":69,"total_qty":813},{"sku_code":"A20003181","from_dc":"칠곡","dest_ppc":16,"total_qty":54},{"sku_code":"S0009153","from_dc":"인천","dest_ppc":66,"total_qty":1240},{"sku_code":"S0013275","from_dc":"인천","dest_ppc":66,"total_qty":512},{"sku_code":"S0001878","from_dc":"인천","dest_ppc":55,"total_qty":55},{"sku_code":"A21015918","from_dc":"칠곡","dest_ppc":14,"total_qty":168},{"sku_code":"A21011502","from_dc":"칠곡","dest_ppc":5,"total_qty":80},{"sku_code":"S0002002","from_dc":"칠곡","dest_ppc":13,"total_qty":24},{"sku_code":"A20000594","from_dc":"칠곡","dest_ppc":16,"total_qty":378},{"sku_code":"A21006592","from_dc":"인천","dest_ppc":10,"total_qty":200},{"sku_code":"S0006779","from_dc":"칠곡","dest_ppc":13,"total_qty":42},{"sku_code":"A20002253","from_dc":"인천","dest_ppc":69,"total_qty":888},{"sku_code":"A21019616","from_dc":"인천","dest_ppc":28,"total_qty":80},{"sku_code":"S0012470","from_dc":"인천","dest_ppc":59,"total_qty":240},{"sku_code":"S0000447","from_dc":"칠곡","dest_ppc":14,"total_qty":32},{"sku_code":"A20003442","from_dc":"칠곡","dest_ppc":16,"total_qty":56},{"sku_code":"S0008288","from_dc":"인천","dest_ppc":44,"total_qty":90},{"sku_code":"A21010996","from_dc":"칠곡","dest_ppc":16,"total_qty":42},{"sku_code":"A20004308","from_dc":"칠곡","dest_ppc":15,"total_qty":30},{"sku_code":"A20002138","from_dc":"칠곡","dest_ppc":16,"total_qty":43},{"sku_code":"A20003181","from_dc":"인천","dest_ppc":69,"total_qty":420},{"sku_code":"A20002645","from_dc":"인천","dest_ppc":69,"total_qty":865},{"sku_code":"S0007849","from_dc":"칠곡","dest_ppc":16,"total_qty":160},{"sku_code":"S0016311","from_dc":"칠곡","dest_ppc":3,"total_qty":6},{"sku_code":"A38006430","from_dc":"인천","dest_ppc":50,"total_qty":160},{"sku_code":"A20004308","from_dc":"인천","dest_ppc":68,"total_qty":300},{"sku_code":"A21005652","from_dc":"칠곡","dest_ppc":10,"total_qty":40},{"sku_code":"A21020187","from_dc":"칠곡","dest_ppc":15,"total_qty":156},{"sku_code":"S0007587","from_dc":"인천","dest_ppc":63,"total_qty":1086},{"sku_code":"A21020187","from_dc":"인천","dest_ppc":68,"total_qty":756},{"sku_code":"A21020279","from_dc":"칠곡","dest_ppc":6,"total_qty":48},{"sku_code":"A20002645","from_dc":"칠곡","dest_ppc":16,"total_qty":128},{"sku_code":"A20001705","from_dc":"칠곡","dest_ppc":16,"total_qty":72},{"sku_code":"A21020821","from_dc":"칠곡","dest_ppc":14,"total_qty":30},{"sku_code":"A20002508","from_dc":"인천","dest_ppc":69,"total_qty":378},{"sku_code":"A20001715","from_dc":"인천","dest_ppc":60,"total_qty":100},{"sku_code":"A20001479","from_dc":"칠곡","dest_ppc":16,"total_qty":30},{"sku_code":"A20001715","from_dc":"칠곡","dest_ppc":16,"total_qty":20},{"sku_code":"A20001479","from_dc":"인천","dest_ppc":68,"total_qty":240},{"sku_code":"A20002162","from_dc":"칠곡","dest_ppc":16,"total_qty":70},{"sku_code":"A20002162","from_dc":"인천","dest_ppc":69,"total_qty":400},{"sku_code":"A20003361","from_dc":"칠곡","dest_ppc":7,"total_qty":120},{"sku_code":"S0013148","from_dc":"인천","dest_ppc":45,"total_qty":194},{"sku_code":"S0010721","from_dc":"인천","dest_ppc":68,"total_qty":1197},{"sku_code":"S0007666","from_dc":"인천","dest_ppc":67,"total_qty":2080},{"sku_code":"A21018602","from_dc":"칠곡","dest_ppc":16,"total_qty":40},{"sku_code":"A17000094","from_dc":"칠곡","dest_ppc":2,"total_qty":4},{"sku_code":"A21015503","from_dc":"인천","dest_ppc":1,"total_qty":1}
+],
+upcoming: [
+{"sku_code":"S0008004","dc":"인천","receiving_date":"2026-06-04","ord_qty":136},{"sku_code":"A21010996","dc":"인천","receiving_date":"2026-06-05","ord_qty":438},{"sku_code":"S0008579","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":12},{"sku_code":"A21011502","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":672},{"sku_code":"A20004308","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":30},{"sku_code":"S0003069","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":24},{"sku_code":"A38003429","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":90},{"sku_code":"A20003284","dc":"인천","receiving_date":"2026-06-04","ord_qty":840},{"sku_code":"A21012104","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":360},{"sku_code":"S0000447","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":56},{"sku_code":"S0008004","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":30},{"sku_code":"A20000258","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":195},{"sku_code":"S0013262","dc":"인천","receiving_date":"2026-06-04","ord_qty":400},{"sku_code":"S0012470","dc":"인천","receiving_date":"2026-06-04","ord_qty":400},{"sku_code":"S0013275","dc":"인천","receiving_date":"2026-06-04","ord_qty":320},{"sku_code":"A21015918","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":792},{"sku_code":"A21017889","dc":"인천","receiving_date":"2026-06-04","ord_qty":300},{"sku_code":"A20002253","dc":"인천","receiving_date":"2026-06-04","ord_qty":2680},{"sku_code":"A20003181","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":42},{"sku_code":"A21015503","dc":"인천","receiving_date":"2026-06-05","ord_qty":1100},{"sku_code":"A21012105","dc":"인천","receiving_date":"2026-06-05","ord_qty":696},{"sku_code":"S0008970","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":390},{"sku_code":"A21003293","dc":"인천","receiving_date":"2026-06-04","ord_qty":84},{"sku_code":"A21020821","dc":"인천","receiving_date":"2026-06-05","ord_qty":280},{"sku_code":"A20001715","dc":"인천","receiving_date":"2026-06-04","ord_qty":93},{"sku_code":"A38006043","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":440},{"sku_code":"S0002002","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":24},{"sku_code":"S0014441","dc":"인천","receiving_date":"2026-06-04","ord_qty":795},{"sku_code":"S0013765","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":30},{"sku_code":"A21006592","dc":"인천","receiving_date":"2026-06-04","ord_qty":4320},{"sku_code":"A20001715","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":20},{"sku_code":"A20004308","dc":"인천","receiving_date":"2026-06-04","ord_qty":300},{"sku_code":"A20002162","dc":"인천","receiving_date":"2026-06-04","ord_qty":450},{"sku_code":"A20000258","dc":"인천","receiving_date":"2026-06-04","ord_qty":1080},{"sku_code":"S0013758","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":64},{"sku_code":"A21020188","dc":"인천","receiving_date":"2026-06-04","ord_qty":1272},{"sku_code":"S0016311","dc":"인천","receiving_date":"2026-06-06","ord_qty":600},{"sku_code":"A21018456","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":162},{"sku_code":"A20002162","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":80},{"sku_code":"S0007849","dc":"인천","receiving_date":"2026-06-04","ord_qty":720},{"sku_code":"S0014441","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":105},{"sku_code":"A20004002","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":264},{"sku_code":"S0005496","dc":"인천","receiving_date":"2026-06-04","ord_qty":1032},{"sku_code":"S0001155","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":20},{"sku_code":"A21021068","dc":"인천","receiving_date":"2026-06-04","ord_qty":1040},{"sku_code":"A21015503","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":220},{"sku_code":"A21013660","dc":"인천","receiving_date":"2026-06-05","ord_qty":320},{"sku_code":"S0008659","dc":"인천","receiving_date":"2026-06-04","ord_qty":690},{"sku_code":"A20003181","dc":"인천","receiving_date":"2026-06-04","ord_qty":132},{"sku_code":"S0013275","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":64},{"sku_code":"S0006937","dc":"인천","receiving_date":"2026-06-04","ord_qty":3160},{"sku_code":"S0006779","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":60},{"sku_code":"A21010996","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":66},{"sku_code":"S0013262","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":40},{"sku_code":"S0015116","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":84},{"sku_code":"S0016632","dc":"인천","receiving_date":"2026-06-05","ord_qty":3192},{"sku_code":"S0002732","dc":"인천","receiving_date":"2026-06-04","ord_qty":520},{"sku_code":"A20002138","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":42},{"sku_code":"A21005652","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":70},{"sku_code":"A21011502","dc":"인천","receiving_date":"2026-06-04","ord_qty":672},{"sku_code":"S0010721","dc":"인천","receiving_date":"2026-06-04","ord_qty":1120},{"sku_code":"A20001705","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":72},{"sku_code":"A20003442","dc":"인천","receiving_date":"2026-06-05","ord_qty":3432},{"sku_code":"S0012392","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":48},{"sku_code":"S0000447","dc":"인천","receiving_date":"2026-06-04","ord_qty":392},{"sku_code":"S0009153","dc":"인천","receiving_date":"2026-06-04","ord_qty":1400},{"sku_code":"A21014501","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":120},{"sku_code":"A20001479","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":30},{"sku_code":"A38006043","dc":"인천","receiving_date":"2026-06-05","ord_qty":2000},{"sku_code":"A20000934","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":15},{"sku_code":"A38003429","dc":"인천","receiving_date":"2026-06-05","ord_qty":630},{"sku_code":"A21018602","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":50},{"sku_code":"A21020821","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":60},{"sku_code":"S0007849","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":100},{"sku_code":"A17000094","dc":"인천","receiving_date":"2026-06-05","ord_qty":840},{"sku_code":"S0008685","dc":"인천","receiving_date":"2026-06-04","ord_qty":6000},{"sku_code":"S0006230","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":16},{"sku_code":"A21019097","dc":"인천","receiving_date":"2026-06-05","ord_qty":2970},{"sku_code":"S0005179","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":12},{"sku_code":"A20000508","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":56},{"sku_code":"A21020914","dc":"인천","receiving_date":"2026-06-04","ord_qty":150},{"sku_code":"A20004309","dc":"인천","receiving_date":"2026-06-04","ord_qty":962},{"sku_code":"S0001879","dc":"인천","receiving_date":"2026-06-05","ord_qty":270},{"sku_code":"A21020914","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":30},{"sku_code":"S0010721","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":248},{"sku_code":"A20002179","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":66},{"sku_code":"A20001501","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":240},{"sku_code":"S0008288","dc":"인천","receiving_date":"2026-06-04","ord_qty":108},{"sku_code":"A21021749","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":120},{"sku_code":"S0003154","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":144},{"sku_code":"A21020187","dc":"인천","receiving_date":"2026-06-05","ord_qty":2304},{"sku_code":"S0013557","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":80},{"sku_code":"A21019097","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":345},{"sku_code":"S0015794","dc":"인천","receiving_date":"2026-06-05","ord_qty":36},{"sku_code":"S0005179","dc":"인천","receiving_date":"2026-06-04","ord_qty":24},{"sku_code":"S0006230","dc":"인천","receiving_date":"2026-06-04","ord_qty":200},{"sku_code":"S0001878","dc":"인천","receiving_date":"2026-06-05","ord_qty":70},{"sku_code":"A20001705","dc":"인천","receiving_date":"2026-06-04","ord_qty":456},{"sku_code":"A21020187","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":420},{"sku_code":"A21017388","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":140},{"sku_code":"A21006178","dc":"인천","receiving_date":"2026-06-04","ord_qty":770},{"sku_code":"A17000094","dc":"칠곡","receiving_date":"2026-06-12","ord_qty":70},{"sku_code":"A21005652","dc":"인천","receiving_date":"2026-06-04","ord_qty":370},{"sku_code":"A20001479","dc":"인천","receiving_date":"2026-06-05","ord_qty":345},{"sku_code":"A21018602","dc":"인천","receiving_date":"2026-06-05","ord_qty":420},{"sku_code":"A21018601","dc":"인천","receiving_date":"2026-06-05","ord_qty":630},{"sku_code":"S0006937","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":700},{"sku_code":"A20004309","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":177},{"sku_code":"A20002253","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":320},{"sku_code":"S0015354","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":36},{"sku_code":"S0001155","dc":"인천","receiving_date":"2026-06-04","ord_qty":180},{"sku_code":"A21014501","dc":"인천","receiving_date":"2026-06-04","ord_qty":945},{"sku_code":"S0012470","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":40},{"sku_code":"S0012392","dc":"인천","receiving_date":"2026-06-04","ord_qty":320},{"sku_code":"A21003293","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":28},{"sku_code":"A20000508","dc":"인천","receiving_date":"2026-06-04","ord_qty":400},{"sku_code":"A21021749","dc":"인천","receiving_date":"2026-06-04","ord_qty":984},{"sku_code":"S0008970","dc":"인천","receiving_date":"2026-06-04","ord_qty":1200},{"sku_code":"A21013660","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":30},{"sku_code":"A21015918","dc":"인천","receiving_date":"2026-06-05","ord_qty":4872},{"sku_code":"A20001501","dc":"인천","receiving_date":"2026-06-04","ord_qty":2388},{"sku_code":"S0003154","dc":"인천","receiving_date":"2026-06-04","ord_qty":684},{"sku_code":"A21018601","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":70},{"sku_code":"A21012104","dc":"인천","receiving_date":"2026-06-05","ord_qty":2460},{"sku_code":"S0008579","dc":"인천","receiving_date":"2026-06-04","ord_qty":84},{"sku_code":"A21006592","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":1060},{"sku_code":"S0006779","dc":"인천","receiving_date":"2026-06-04","ord_qty":258},{"sku_code":"S0013557","dc":"인천","receiving_date":"2026-06-04","ord_qty":720},{"sku_code":"A21006178","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":110},{"sku_code":"S0004837","dc":"인천","receiving_date":"2026-06-04","ord_qty":6200},{"sku_code":"S0015354","dc":"인천","receiving_date":"2026-06-04","ord_qty":12},{"sku_code":"S0015116","dc":"인천","receiving_date":"2026-06-05","ord_qty":336},{"sku_code":"S0003069","dc":"인천","receiving_date":"2026-06-04","ord_qty":72},{"sku_code":"S0008685","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":600},{"sku_code":"A21017889","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":30},{"sku_code":"S0013758","dc":"인천","receiving_date":"2026-06-05","ord_qty":424},{"sku_code":"S0009153","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":192},{"sku_code":"A21021068","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":180},{"sku_code":"S0008288","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":68},{"sku_code":"S0008659","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":160},{"sku_code":"A20003442","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":464},{"sku_code":"A20000934","dc":"인천","receiving_date":"2026-06-04","ord_qty":75},{"sku_code":"A21012105","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":84},{"sku_code":"A20003284","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":165},{"sku_code":"A20002179","dc":"인천","receiving_date":"2026-06-04","ord_qty":546},{"sku_code":"A20004002","dc":"인천","receiving_date":"2026-06-05","ord_qty":1956},{"sku_code":"S0002732","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":80},{"sku_code":"A20002138","dc":"인천","receiving_date":"2026-06-04","ord_qty":228},{"sku_code":"A21018456","dc":"인천","receiving_date":"2026-06-04","ord_qty":816},{"sku_code":"A21020188","dc":"칠곡","receiving_date":"2026-06-04","ord_qty":108},{"sku_code":"A21017388","dc":"인천","receiving_date":"2026-06-04","ord_qty":1380},{"sku_code":"S0016632","dc":"칠곡","receiving_date":"2026-06-05","ord_qty":288},{"sku_code":"S0002002","dc":"인천","receiving_date":"2026-06-04","ord_qty":96},{"sku_code":"S0013765","dc":"인천","receiving_date":"2026-06-04","ord_qty":120}
+],
+discardTop: [
+{"sku_code":"S0004439","sku_name":"한돈 냉장 삼겹살 구이용 500g","sellable_days":6,"gross_amt":34929996,"discard_amt":826232,"discard_rate":2.4}
+],
+stockTop: null, /* 아래 별도 script 블록에서 주입 */
+wa: null /* WA 쿼리 타임아웃 (2회 시도) — 화면에 — 표시 */
+};
+</script>
+<script id="stockTopData">
+DATA.stockTop = [
+{"sku_code":"A21001864","sku_name":"농심 신라면 120g 5입","stock_qty":63231,"inventory_amt":197723337},
+{"sku_code":"A21006394","sku_name":"햇반 210g 6입","stock_qty":44491,"inventory_amt":195715909},
+{"sku_code":"A21002247","sku_name":"하겐다즈 쿠키앤크림 파인트 473ml","stock_qty":30622,"inventory_amt":195613336},
+{"sku_code":"S0005451","sku_name":"킬로미트 무연골 대패삼겹살1kg","stock_qty":22559,"inventory_amt":185322185},
+{"sku_code":"A21010635","sku_name":"햇반 210g 12입","stock_qty":15155,"inventory_amt":127014055},
+{"sku_code":"A21002047","sku_name":"농심 올리브짜파게티 140g 5입","stock_qty":34058,"inventory_amt":120837784},
+{"sku_code":"A21005597","sku_name":"농심 너구리 120g 5입","stock_qty":27994,"inventory_amt":88433046},
+{"sku_code":"S0005794","sku_name":"농심 육개장 사발면 86g 6입","stock_qty":21710,"inventory_amt":85732790},
+{"sku_code":"A21009179","sku_name":"스팸 클래식 200g 3개입","stock_qty":12505,"inventory_amt":83595925},
+{"sku_code":"A21013185","sku_name":"해태 홈런볼 41g×4입","stock_qty":29642,"inventory_amt":82582612},
+{"sku_code":"A21020446","sku_name":"햇반 210g 8입","stock_qty":13859,"inventory_amt":77943016},
+{"sku_code":"S0005454","sku_name":"킬로미트 우삼겹 1kg","stock_qty":6621,"inventory_amt":77392869},
+{"sku_code":"A20004009","sku_name":"미트엔조이 만능 대패 삼겹살 1kg","stock_qty":8174,"inventory_amt":75151756},
+{"sku_code":"A21003402","sku_name":"코카콜라 제로 500ml","stock_qty":102552,"inventory_amt":74145096},
+{"sku_code":"A38004560","sku_name":"잘풀리는집 클래식 27m 12롤 (3겹)","stock_qty":18643,"inventory_amt":73211061},
+{"sku_code":"A21011798","sku_name":"펩시 제로슈거 라임향 1.5L","stock_qty":45946,"inventory_amt":68091972},
+{"sku_code":"A21010557","sku_name":"창억 호박인절미 500g","stock_qty":10392,"inventory_amt":62248080},
+{"sku_code":"S0006416","sku_name":"킬로미트 옛날 삼겹살 1kg","stock_qty":7049,"inventory_amt":61573015},
+{"sku_code":"S0014728","sku_name":"크라운 두바이스타일 쵸코하임 284g","stock_qty":15938,"inventory_amt":60389082},
+{"sku_code":"A21010906","sku_name":"동원 라이트스탠다드 참치 90g 4개입","stock_qty":13831,"inventory_amt":56679438},
+{"sku_code":"A21002069","sku_name":"롯데 월드콘 오리지널 160ml","stock_qty":77552,"inventory_amt":54441504},
+{"sku_code":"A21016389","sku_name":"홍대쭈꾸미 주꾸미볶음 300g (약간매운맛)","stock_qty":14994,"inventory_amt":53528580},
+{"sku_code":"A20000939","sku_name":"안심한우 1등급 차돌박이 구이용 200g","stock_qty":5021,"inventory_amt":53087033},
+{"sku_code":"A20002020","sku_name":"임금님표 이천쌀 2kg","stock_qty":4955,"inventory_amt":52230655},
+{"sku_code":"S0008425","sku_name":"벤앤제리스 스트로베리 치즈케이크 파인트 473ml","stock_qty":10010,"inventory_amt":51191140},
+{"sku_code":"A21001681","sku_name":"삼양 불닭볶음면 140g 5입","stock_qty":14596,"inventory_amt":50093472},
+{"sku_code":"A21006791","sku_name":"오리온 포카칩 어니언 137g","stock_qty":27994,"inventory_amt":48149680},
+{"sku_code":"S0011504","sku_name":"한끼통살 닭가슴살볼 5종 10팩","stock_qty":5948,"inventory_amt":47673220},
+{"sku_code":"A21021186","sku_name":"[배민이지] 교토식 즉석 카레 180g × 3개입","stock_qty":11789,"inventory_amt":44927879},
+{"sku_code":"S0000302","sku_name":"스너글 캡슐 세탁세제 블루스파클 플러스 실내건조 15.2g 30개입","stock_qty":4791,"inventory_amt":43981380},
+{"sku_code":"S0016012","sku_name":"라라스윗 저당 생요거트 망고 파인트 아이스크림 474ml","stock_qty":10194,"inventory_amt":43925946},
+{"sku_code":"A21017662","sku_name":"송주불냉면 양념물냉면 2인분 1400g","stock_qty":7682,"inventory_amt":43756672},
+{"sku_code":"A21022363","sku_name":"사리원 소불고기 500g","stock_qty":14629,"inventory_amt":43740710},
+{"sku_code":"A20000928","sku_name":"무항생제 한돈 냉장 삼겹살 구이용 600g(1등급이상 암퇘지)","stock_qty":3876,"inventory_amt":43736784},
+{"sku_code":"A21001482","sku_name":"동원 더바삭한 양반김 5g×12봉","stock_qty":17737,"inventory_amt":43260543},
+{"sku_code":"A21005558","sku_name":"CJ 시원한 동치미 냉면육수 294.1g","stock_qty":72597,"inventory_amt":43195215},
+{"sku_code":"A21002276","sku_name":"빙그레 투게더 바닐라 900ml","stock_qty":12862,"inventory_amt":43113424},
+{"sku_code":"S0013777","sku_name":"비비고 왕교자 315g","stock_qty":20557,"inventory_amt":42676332},
+{"sku_code":"A21008811","sku_name":"비비고 왕교자 455g 2개입","stock_qty":8564,"inventory_amt":42066368},
+{"sku_code":"A21003834","sku_name":"롯데 구구 크러스터 660ml","stock_qty":16753,"inventory_amt":41178874},
+{"sku_code":"S0009415","sku_name":"에스트라 아토베리어365 크림 80ml","stock_qty":2240,"inventory_amt":40320000},
+{"sku_code":"S0015636","sku_name":"부산해운대맛집 거대곰탕 500g","stock_qty":4868,"inventory_amt":38773620},
+{"sku_code":"S0008895","sku_name":"햇반 발아현미밥130g 6입","stock_qty":9691,"inventory_amt":36942092},
+{"sku_code":"S0003621","sku_name":"다우니 실내건조 프레시클린 초고농축 섬유유연제 1L","stock_qty":6639,"inventory_amt":36567612},
+{"sku_code":"S0013886","sku_name":"면채반 정성 회냉면 970g (2인분)","stock_qty":5091,"inventory_amt":36421014},
+{"sku_code":"A21011278","sku_name":"코카콜라 1.5L + 스프라이트 1.5L","stock_qty":9640,"inventory_amt":36246400},
+{"sku_code":"A20000937","sku_name":"안심한우 1등급 목심 샤브샤브용 300g","stock_qty":3838,"inventory_amt":36192340},
+{"sku_code":"A21009178","sku_name":"스팸 25% 라이트 200g 3개입","stock_qty":5990,"inventory_amt":35766290},
+{"sku_code":"A21016512","sku_name":"[배민이지] 국내산 돼지고기 왕교자만두 455g","stock_qty":19084,"inventory_amt":33587840},
+{"sku_code":"S0006963","sku_name":"TMS 시원달콤 간편 조각수박 1kg","stock_qty":3406,"inventory_amt":33542288},
+{"sku_code":"A21010188","sku_name":"펩시 제로 슈거 라임향 500ml","stock_qty":50789,"inventory_amt":33520740},
+{"sku_code":"A20000926","sku_name":"안심한돈 유황후레쉬 무항생제 대패삼겹살 300g","stock_qty":7179,"inventory_amt":33310560},
+{"sku_code":"A21017780","sku_name":"[배민이지] 뼈없는 순살 갈비탕 500g","stock_qty":12585,"inventory_amt":33161475},
+{"sku_code":"S0016315","sku_name":"퍼실 딥클린 엑스퍼트 실내건조 라벤더 겸용 용기 2.7L","stock_qty":3662,"inventory_amt":32811520},
+{"sku_code":"A21015101","sku_name":"켈로그 콘푸로스트 600g","stock_qty":9648,"inventory_amt":32716368},
+{"sku_code":"A21008863","sku_name":"오리온 최고스낵 4번들 170g","stock_qty":14923,"inventory_amt":31621837},
+{"sku_code":"A21007782","sku_name":"코카콜라 1.5L","stock_qty":12521,"inventory_amt":31164769},
+{"sku_code":"S0012553","sku_name":"[배민이지] 초콜릿을 듬뿍 입혀 진한 초코링 40g","stock_qty":61441,"inventory_amt":31027705},
+{"sku_code":"A21007711","sku_name":"벤앤제리스 바닐라 473ml","stock_qty":6278,"inventory_amt":31013320},
+{"sku_code":"A21010908","sku_name":"동원 살코기참치135g 4개입","stock_qty":5541,"inventory_amt":30220614},
+{"sku_code":"S0006384","sku_name":"신선한우 냉장 정육 국거리용 1등급 300g","stock_qty":3024,"inventory_amt":30203712},
+{"sku_code":"A21021344","sku_name":"[배민이지] 부드러운 아메리카노 1L","stock_qty":21380,"inventory_amt":30017520},
+{"sku_code":"A21015304","sku_name":"The대복 LA양념 꽃갈비 500g","stock_qty":2321,"inventory_amt":30008209},
+{"sku_code":"S0015342","sku_name":"브로슈낭 유기농 엑스트라버진 올리브오일 500ml","stock_qty":3495,"inventory_amt":29707500},
+{"sku_code":"A18001296","sku_name":"마녀공장 퓨어 클렌징 오일 200ml","stock_qty":3535,"inventory_amt":29538460},
+{"sku_code":"A20001788","sku_name":"맥그로우앤마리 칠레산 냉동 블루베리 1kg","stock_qty":4686,"inventory_amt":28973538},
+{"sku_code":"A20000932","sku_name":"무항생제 한돈 냉장 목심 구이용 600g(1등급이상 암퇘지)","stock_qty":2702,"inventory_amt":28311556},
+{"sku_code":"S0005757","sku_name":"햇반 큰공기 300g 3입","stock_qty":8747,"inventory_amt":28165340},
+{"sku_code":"S0014749","sku_name":"멕시카나 소이허니 치킨봉 400g","stock_qty":5594,"inventory_amt":27970000},
+{"sku_code":"A20003362","sku_name":"냉동 흰다리새우살 200g (특대/31~50)","stock_qty":8151,"inventory_amt":27713400},
+{"sku_code":"A21018886","sku_name":"CJ 맛밤 60g 4개입","stock_qty":7006,"inventory_amt":27498550},
+{"sku_code":"A21019768","sku_name":"부드러운 오징어 장족 150g","stock_qty":4544,"inventory_amt":27259456},
+{"sku_code":"A21006790","sku_name":"오리온 포카칩 오리지널 137g","stock_qty":15863,"inventory_amt":27205045},
+{"sku_code":"A21001706","sku_name":"비비고 한입떡갈비 490g","stock_qty":6327,"inventory_amt":26877096},
+{"sku_code":"A21002291","sku_name":"팔도 비빔면 130g 5입","stock_qty":11030,"inventory_amt":26869080},
+{"sku_code":"S0005535","sku_name":"투다리 푸짐한 김치어묵 우동전골 1100g","stock_qty":4225,"inventory_amt":26862550},
+{"sku_code":"A21021969","sku_name":"제니베이커리 4믹스 쿠키 320g (S)","stock_qty":1316,"inventory_amt":26780600},
+{"sku_code":"A20002852","sku_name":"미트엔조이 호주산 목심 샤브샤브용 500g","stock_qty":2556,"inventory_amt":26722980},
+{"sku_code":"A21001977","sku_name":"빙그레 엑설런트 800ml","stock_qty":7608,"inventory_amt":26704080},
+{"sku_code":"A21002103","sku_name":"롯데 일품 찰떡 팥빙수 240ml","stock_qty":26337,"inventory_amt":26442348},
+{"sku_code":"S0004439","sku_name":"한돈 냉장 삼겹살 구이용 500g","stock_qty":2802,"inventory_amt":26307978},
+{"sku_code":"A21017783","sku_name":"[배민이지] 대패삼겹 깍두기 볶음밥 200g","stock_qty":23283,"inventory_amt":26170092},
+{"sku_code":"S0009215","sku_name":"[배민이지] 먹는샘물 생수 1L 6입","stock_qty":23978,"inventory_amt":26040108},
+{"sku_code":"S0003376","sku_name":"[배민이지] 딸기 아이스크림 474ml","stock_qty":12711,"inventory_amt":25142358},
+{"sku_code":"A20003366","sku_name":"국내산 햇감자 500g(3~5입)","stock_qty":8636,"inventory_amt":24768048},
+{"sku_code":"A20004090","sku_name":"원양산 손질 오징어 500g","stock_qty":3299,"inventory_amt":24742500},
+{"sku_code":"S0006573","sku_name":"라라스윗 포도 제로바 아이스크림 6입 420ml","stock_qty":7480,"inventory_amt":24728880},
+{"sku_code":"A21001399","sku_name":"나뚜루 녹차 파인트 474ml","stock_qty":7631,"inventory_amt":24640499},
+{"sku_code":"S0012596","sku_name":"[배민이지] 기본에 충실한 매일 물티슈 80매 40gsm","stock_qty":45963,"inventory_amt":24636168},
+{"sku_code":"A21015687","sku_name":"[배민이지] 육즙가득 한돈 한입 떡갈비 420g","stock_qty":6667,"inventory_amt":24234545},
+{"sku_code":"A21001684","sku_name":"삼양 큰컵 불닭볶음면 105g","stock_qty":26947,"inventory_amt":24117565},
+{"sku_code":"S0014540","sku_name":"펩시 제로슈거 피치 355ml 6입","stock_qty":8002,"inventory_amt":24078018},
+{"sku_code":"A21014101","sku_name":"[배민이지] 순대많이 얼큰 순대국 700g","stock_qty":12160,"inventory_amt":24040320},
+{"sku_code":"S0003646","sku_name":"[배민이지] 매콤한 국내산 직화 무뼈닭발 300g","stock_qty":5097,"inventory_amt":23716341},
+{"sku_code":"A21012780","sku_name":"널담 뚱카롱 사랑세트 50g×8개입","stock_qty":4504,"inventory_amt":23582944},
+{"sku_code":"A20002002","sku_name":"대천김 곱창캔김 30g(52매)","stock_qty":7996,"inventory_amt":23532228},
+{"sku_code":"S0012488","sku_name":"종가 썰어담은 맛김치 1.2kg","stock_qty":3184,"inventory_amt":23415136},
+{"sku_code":"A21002140","sku_name":"오뚜기 진라면 매운맛 120g 5입","stock_qty":10847,"inventory_amt":23375285},
+{"sku_code":"A20003227","sku_name":"신해담 하우스 복숭아 4입","stock_qty":1056,"inventory_amt":23232000},
+{"sku_code":"S0007808","sku_name":"연세우유 우유 크림떡 6개입 330g","stock_qty":4907,"inventory_amt":23219924},
+{"sku_code":"A38004407","sku_name":"프릴 베이킹소다 레몬향 700ml","stock_qty":7212,"inventory_amt":23208216},
+{"sku_code":"A21006400","sku_name":"햇반 흑미밥 210g 8입","stock_qty":3276,"inventory_amt":23135112},
+{"sku_code":"S0003148","sku_name":"[배민이지] 국내산 바삭 치킨너겟 400g","stock_qty":10207,"inventory_amt":23067820},
+{"sku_code":"S0013717","sku_name":"농심 배홍동막국수114g×4입","stock_qty":6630,"inventory_amt":23006100},
+{"sku_code":"S0014546","sku_name":"잘풀리는집 스퀘어 미용티슈 180매 3입","stock_qty":10291,"inventory_amt":22990094},
+{"sku_code":"S0016667","sku_name":"롯데 마가렛트 호두과자맛 복호두 콜라보 352g","stock_qty":7504,"inventory_amt":22924720},
+{"sku_code":"A21010372","sku_name":"농심 배홍동비빔면 137g×4입","stock_qty":9967,"inventory_amt":22924100},
+{"sku_code":"S0000179","sku_name":"CLOOP 애사비소다 오리지널 제로 500ml","stock_qty":38167,"inventory_amt":22633031},
+{"sku_code":"A21010456","sku_name":"풀무원 돌얼음 3kg","stock_qty":9859,"inventory_amt":22577110},
+{"sku_code":"A21016798","sku_name":"프로즌 원팩 마라탕 450g","stock_qty":5786,"inventory_amt":22553828},
+{"sku_code":"S0003346","sku_name":"베키아에누보 바질모짜 치아바타 샌드위치(195g×3개)","stock_qty":3475,"inventory_amt":22139225},
+{"sku_code":"S0012818","sku_name":"글로라 피스타치오 26% 카다이프 스프레드 200g","stock_qty":1458,"inventory_amt":22109112},
+{"sku_code":"A21007821","sku_name":"다향오리 훈제슬라이스 450g (150g×3)","stock_qty":3505,"inventory_amt":22081500},
+{"sku_code":"A21012779","sku_name":"널담 뚱카롱 감동세트 50g × 8개입","stock_qty":4203,"inventory_amt":21620232},
+{"sku_code":"S0011827","sku_name":"포스트 코코볼 570g","stock_qty":6036,"inventory_amt":21596808},
+{"sku_code":"A21017527","sku_name":"풀무원 동치미냉면 2인 846g","stock_qty":10029,"inventory_amt":21562350},
+{"sku_code":"S0015937","sku_name":"감자밭 춘천 두바이쫀득감자빵 5개입 250g","stock_qty":1848,"inventory_amt":21089376},
+{"sku_code":"S0016240","sku_name":"푸드올로지 지중해 올리브오일 레몬 샷 10개입 선물세트 (+메세지카드 증정)","stock_qty":1471,"inventory_amt":21035300},
+{"sku_code":"A21002034","sku_name":"오리온 초코파이 12개입 468g","stock_qty":7596,"inventory_amt":20623140},
+{"sku_code":"A21010457","sku_name":"풀무원 돌얼음 1kg","stock_qty":20007,"inventory_amt":20567196},
+{"sku_code":"A21002583","sku_name":"오뚜기 고소한 골드 마요네스 300g","stock_qty":9411,"inventory_amt":20553624},
+{"sku_code":"A21002033","sku_name":"오리온 초코칩 쿠키 104g","stock_qty":26868,"inventory_amt":20446548},
+{"sku_code":"A20001762","sku_name":"임금님표 이천쌀 4kg","stock_qty":968,"inventory_amt":20419960},
+{"sku_code":"A21020668","sku_name":"아이시스 8.0 1L 6입","stock_qty":10500,"inventory_amt":20160000},
+{"sku_code":"A21015562","sku_name":"[배민이지] 국내산 통등심 수제돈까스 150g","stock_qty":11845,"inventory_amt":20136500},
+{"sku_code":"A21001303","sku_name":"비비고 소고기 미역국 500g","stock_qty":9214,"inventory_amt":20012808},
+{"sku_code":"S0015264","sku_name":"최지형셰프 리북방 된장맥적구이 350g","stock_qty":4646,"inventory_amt":19903464},
+{"sku_code":"A21009518","sku_name":"한양 꽃보다오징어 슬라이스 130g","stock_qty":2049,"inventory_amt":19871202},
+{"sku_code":"S0015338","sku_name":"[배민이지] 껍질까지 손질해 간편한 오징어 500g","stock_qty":2363,"inventory_amt":19849200},
+{"sku_code":"A21015563","sku_name":"[배민이지] 모짜렐라치즈돈까스 160g","stock_qty":8861,"inventory_amt":19848640},
+{"sku_code":"S0006828","sku_name":"펩시 제로 라임향 190ml 6입","stock_qty":10812,"inventory_amt":19634592},
+{"sku_code":"S0013917","sku_name":"연세우유 마카다미아 초코크림떡 6입 330g","stock_qty":4595,"inventory_amt":19606865},
+{"sku_code":"A21011077","sku_name":"하이트 제로 무알콜 음료 350ml 6개 (무알콜/성인용)","stock_qty":6608,"inventory_amt":19539856},
+{"sku_code":"S0005453","sku_name":"킬로미트 목전지 대패구이 1kg","stock_qty":2666,"inventory_amt":19512454},
+{"sku_code":"A21002884","sku_name":"굽네 닭가슴살 김치만두 180g","stock_qty":15979,"inventory_amt":19398506},
+{"sku_code":"S0016421","sku_name":"호텔컬렉션 에센셜 호만두 짬뽕왕교자 (315g×2팩)","stock_qty":4085,"inventory_amt":19362900},
+{"sku_code":"A21012859","sku_name":"햇반 발아현미밥 210g 8입","stock_qty":2445,"inventory_amt":19293495},
+{"sku_code":"A21022070","sku_name":"광천김 바삭바삭 두번 구운 김밥용김 20g(10매 내외)","stock_qty":14607,"inventory_amt":19252026},
+{"sku_code":"A21017781","sku_name":"[배민이지] 육즙팡팡 동그랑땡 510g","stock_qty":6210,"inventory_amt":19251000},
+{"sku_code":"S0008351","sku_name":"46CM 체취케어 데오드란트 바디워시 스파클링시트러스향 600ml","stock_qty":2635,"inventory_amt":19093210},
+{"sku_code":"A21020719","sku_name":"THE듬뿍 한돈 대패 삼겹살 500g","stock_qty":3192,"inventory_amt":19088160},
+{"sku_code":"A21006874","sku_name":"제주삼다수 2L","stock_qty":27233,"inventory_amt":18981401},
+{"sku_code":"A21005991","sku_name":"몽베스트 330ml 6입","stock_qty":18873,"inventory_amt":18891873},
+{"sku_code":"S0004198","sku_name":"해태 고향만두 300g ×2","stock_qty":6336,"inventory_amt":18868608},
+{"sku_code":"S0014710","sku_name":"고메 소바바 황금홀릭 후라이드 순살치킨 375g","stock_qty":4764,"inventory_amt":18860676},
+{"sku_code":"A38004575","sku_name":"깨끗한나라 순수소프트 27m 12롤 (3겹)","stock_qty":5022,"inventory_amt":18681840},
+{"sku_code":"A20001476","sku_name":"엘그로 씻어나온 깨끗한쌀 청결미 3kg","stock_qty":1596,"inventory_amt":18671604},
+{"sku_code":"S0013617","sku_name":"미슐랭맛집 광화문국밥 돼지국밥 600g","stock_qty":4536,"inventory_amt":18638424},
+{"sku_code":"A21006105","sku_name":"오리온 통크 초코 45g","stock_qty":31338,"inventory_amt":18489420},
+{"sku_code":"A21007612","sku_name":"청정원 토마토 스파게티소스 600g","stock_qty":6819,"inventory_amt":18486309},
+{"sku_code":"A21010209","sku_name":"포카리스웨트 1.5L","stock_qty":12455,"inventory_amt":18458310},
+{"sku_code":"A20004264","sku_name":"제가 좀 작은 참외죠! 성주농협 참외 1.5kg (8~13입)","stock_qty":2067,"inventory_amt":18179265},
+{"sku_code":"S0013678","sku_name":"에너자이저 알카파워 알카라인 건전지 AA 22입","stock_qty":2872,"inventory_amt":17975848},
+{"sku_code":"A21007931","sku_name":"오뚜기 진라면 순한맛 120g 5입","stock_qty":8070,"inventory_amt":17971890},
+{"sku_code":"S0012817","sku_name":"글로라 피스타치오 63% 카다이프 스프레드 200g","stock_qty":849,"inventory_amt":17968236},
+{"sku_code":"A21002850","sku_name":"석관동 치즈쭈욱 떡볶이 420g","stock_qty":6010,"inventory_amt":17885760},
+{"sku_code":"A21016261","sku_name":"[배민이지] 송탄식 부대찌개 600g","stock_qty":8796,"inventory_amt":17855880},
+{"sku_code":"S0012808","sku_name":"위니비니 선물세트 16구 345g","stock_qty":1660,"inventory_amt":17698920},
+{"sku_code":"A21005129","sku_name":"비비고 진한 김치만두 200g","stock_qty":9535,"inventory_amt":17639750},
+{"sku_code":"A21010421","sku_name":"올리타리아 엑스트라 버진 올리브오일 500ml","stock_qty":2758,"inventory_amt":17491236},
+{"sku_code":"A21017305","sku_name":"햇반 작은공기 130g 6입","stock_qty":4993,"inventory_amt":17490479},
+{"sku_code":"S0009170","sku_name":"[배민이지] 무라벨 플레인 탄산수 500ml 6입","stock_qty":9954,"inventory_amt":17379684},
+{"sku_code":"A21010190","sku_name":"칠성사이다 제로 500ml","stock_qty":20739,"inventory_amt":17275587},
+{"sku_code":"A18001705","sku_name":"존슨즈 베드타임 로션 500ml","stock_qty":2420,"inventory_amt":17177160},
+{"sku_code":"S0012324","sku_name":"CJ 해찬들 100% 우리쌀 태양초 고추장 500g","stock_qty":3786,"inventory_amt":17010498},
+{"sku_code":"S0003805","sku_name":"페브리즈 항균플러스 섬유탈취제 깨끗한향 본품 370ml","stock_qty":3358,"inventory_amt":16991480},
+{"sku_code":"A38003848","sku_name":"액츠퍼펙트 실내건조 세탁세제 3.0L 용기 (일반드럼겸용)","stock_qty":3406,"inventory_amt":16975504},
+{"sku_code":"A38001511","sku_name":"베베숲 센시티브 80매 캡형 1팩","stock_qty":12954,"inventory_amt":16956786},
+{"sku_code":"A21016513","sku_name":"[배민이지] 바삭한 김말이 300g","stock_qty":12537,"inventory_amt":16924950},
+{"sku_code":"S0014840","sku_name":"농심 누룽지팝 매콤한맛 142g","stock_qty":9020,"inventory_amt":16867400},
+{"sku_code":"S0003460","sku_name":"[배민이지] 두부과자 90g","stock_qty":35134,"inventory_amt":16864320},
+{"sku_code":"A21021713","sku_name":"[배민이지] 히말라야 핑크솔트 카라멜맛 팝콘 70g","stock_qty":23828,"inventory_amt":16822568},
+{"sku_code":"A21002253","sku_name":"크라운 콘칲 70g","stock_qty":25601,"inventory_amt":16819857},
+{"sku_code":"S0016710","sku_name":"하겐다즈 크리스피 샌드위치 그린티 (3입×60ml) 180ml","stock_qty":2149,"inventory_amt":16762200},
+{"sku_code":"A21011006","sku_name":"유동 자연산골뱅이 300g","stock_qty":3434,"inventory_amt":16702976},
+{"sku_code":"S0015275","sku_name":"더마비 데일리 모이스처 바디워시 (프레쉬피치) 880ml","stock_qty":2300,"inventory_amt":16507100},
+{"sku_code":"A21022024","sku_name":"백설 고소한 참기름 320ml","stock_qty":4724,"inventory_amt":16500932},
+{"sku_code":"S0015091","sku_name":"풀무원 매콤 불냉면 2인 403g","stock_qty":8639,"inventory_amt":16414100},
+{"sku_code":"A38006349","sku_name":"[배민이지] 도톰한 4겹 화장지 25m×12롤","stock_qty":3895,"inventory_amt":16359000},
+{"sku_code":"S0012463","sku_name":"소담해 백명란젓 160g","stock_qty":3896,"inventory_amt":16273592},
+{"sku_code":"A38004044","sku_name":"좋은느낌 입는 오버나이트 L 4P","stock_qty":6049,"inventory_amt":16132683},
+{"sku_code":"S0012554","sku_name":"[배민이지] 버터갈릭 시즈닝을 솔솔 바삭새우칩 48g","stock_qty":31220,"inventory_amt":16109520},
+{"sku_code":"S0015319","sku_name":"농협안심한우 1+등급 등심 구이용 200g","stock_qty":1073,"inventory_amt":16095000},
+{"sku_code":"A21007176","sku_name":"포스트 콘푸라이트 600g","stock_qty":4317,"inventory_amt":16007436},
+{"sku_code":"S0004133","sku_name":"햇반 라이스플랜 파로통곡물밥 190g 4개입","stock_qty":3252,"inventory_amt":15954312},
+{"sku_code":"S0016149","sku_name":"노티드 타로밀크 롤케이크 400g","stock_qty":1262,"inventory_amt":15954204},
+{"sku_code":"A21002013","sku_name":"오뚜기 열라면 120g 5입","stock_qty":7185,"inventory_amt":15799815},
+{"sku_code":"A21001791","sku_name":"서울우유 1000ml","stock_qty":7054,"inventory_amt":15765690},
+{"sku_code":"A21021884","sku_name":"백설 멸치디포리육수에는 1분링 80g(4g×20)","stock_qty":6150,"inventory_amt":15725550},
+{"sku_code":"S0004737","sku_name":"엘라스틴 프로틴클리닉 10000 샴푸 1000ml","stock_qty":3407,"inventory_amt":15535920},
+{"sku_code":"S0016239","sku_name":"푸드올로지 지중해 올리브오일 캡슐 30포 선물세트 (+메세지카드 증정)","stock_qty":988,"inventory_amt":15511600},
+{"sku_code":"A21015809","sku_name":"[배민이지] 들기름 곤드레나물밥 4개입(양념소스 추가동봉)","stock_qty":3248,"inventory_amt":15428000},
+{"sku_code":"A21019499","sku_name":"[배민이지] 정성가득 갈비많이 특 갈비탕 800g","stock_qty":2525,"inventory_amt":15367150},
+{"sku_code":"S0014703","sku_name":"브리오신 슈퍼 키친 클리너 1L","stock_qty":1967,"inventory_amt":15348501},
+{"sku_code":"S0003622","sku_name":"다우니 5성급 호텔컬렉션 미스티크 1L 초고농축 섬유유연제","stock_qty":2779,"inventory_amt":15270605},
+{"sku_code":"S0013575","sku_name":"두가지 치즈로 풍미 가득 페를로 화덕브레드 190g","stock_qty":4208,"inventory_amt":15262416},
+{"sku_code":"S0009963","sku_name":"하기스 NEW 네이처메이드 팬티형 기저귀 5단계 여아 44매","stock_qty":580,"inventory_amt":15255160},
+{"sku_code":"S0011213","sku_name":"라라스윗 저당 카라멜 팝콘 30g","stock_qty":15664,"inventory_amt":15225408},
+{"sku_code":"S0004440","sku_name":"한돈 냉장 목살 구이용 500g","stock_qty":1740,"inventory_amt":15186720},
+{"sku_code":"S0004933","sku_name":"프로쉬 식기세척기세제 그린레몬 미니 50개입 450g 1BOX","stock_qty":1708,"inventory_amt":15158500},
+{"sku_code":"A21006396","sku_name":"햇반 발아현미밥 작은공기 130g 3입","stock_qty":7700,"inventory_amt":15115100},
+{"sku_code":"S0013679","sku_name":"에너자이저 알카파워 알카라인 건전지 AAA 22입","stock_qty":2371,"inventory_amt":15036882},
+{"sku_code":"A21017209","sku_name":"고메 소바바치킨 소이허니 순살 375g","stock_qty":3835,"inventory_amt":15002520},
+{"sku_code":"A21007337","sku_name":"[배민이지] 90초 사골미역국 10g","stock_qty":36346,"inventory_amt":14938206},
+{"sku_code":"A21020075","sku_name":"[배민이지] 통팥 가득 붕어빵 490g","stock_qty":4070,"inventory_amt":14717120},
+{"sku_code":"A21006796","sku_name":"오리온 초코송이 144g","stock_qty":8596,"inventory_amt":14699160},
+{"sku_code":"A21011781","sku_name":"빙그레 모짜렐라 피자치즈 240g(60g×4)","stock_qty":4921,"inventory_amt":14689185},
+{"sku_code":"A21013061","sku_name":"바베큐 오징어 오리지널 100g","stock_qty":4304,"inventory_amt":14672336},
+{"sku_code":"S0009964","sku_name":"하기스 NEW 네이처메이드 팬티형 기저귀 6단계 남아 38매","stock_qty":546,"inventory_amt":14530698},
+{"sku_code":"S0012686","sku_name":"[배민이지] 꼬리까지 손질해 편리한 특대 생새우살 400g (특대 31/50)","stock_qty":2475,"inventory_amt":14478750},
+{"sku_code":"S0015242","sku_name":"나랑드사이다 파인애플 제로 245ml×6입","stock_qty":8265,"inventory_amt":14463750},
+{"sku_code":"S0011063","sku_name":"라라스윗 저당 생요거트 복숭아 파인트 아이스크림 474ml","stock_qty":4048,"inventory_amt":14447312},
+{"sku_code":"A21002039","sku_name":"해태 오예스 오리지널 360g","stock_qty":4416,"inventory_amt":14382912},
+{"sku_code":"A20004076","sku_name":"만세보령농협 빛고운 황진쌀 4kg","stock_qty":1027,"inventory_amt":14352325},
+{"sku_code":"A21001408","sku_name":"나뚜루 초코 아이스크림 파인트 474ml","stock_qty":3275,"inventory_amt":14285550},
+{"sku_code":"A20000956","sku_name":"워터에이징 한우 냉장 채끝 구이용 1+등급 200g","stock_qty":768,"inventory_amt":14270208},
+{"sku_code":"A21001718","sku_name":"롯데 빠삐코 초코 튜브 130ml","stock_qty":30356,"inventory_amt":14115540},
+{"sku_code":"S0005918","sku_name":"툴리프 라운드&포인트 대용량 면봉 800p","stock_qty":4567,"inventory_amt":14107463},
+{"sku_code":"A21002302","sku_name":"농심 포스틱 84g","stock_qty":14382,"inventory_amt":14094360},
+{"sku_code":"A20002170","sku_name":"국내산 애호박 1개(18cm 이상)","stock_qty":12198,"inventory_amt":14088690},
+{"sku_code":"S0012843","sku_name":"올리타리아 유기농 엑스트라버진 올리브유 500ml","stock_qty":1896,"inventory_amt":14060736},
+{"sku_code":"S0010258","sku_name":"라라스윗 저당 생요거트 플레인 파인트 아이스크림 474ml","stock_qty":4269,"inventory_amt":14027934},
+{"sku_code":"S0008894","sku_name":"햇반 흑미밥 작은공기 130g 6입","stock_qty":3566,"inventory_amt":13982286},
+{"sku_code":"S0013155","sku_name":"비비고 김치 왕교자 315g","stock_qty":7078,"inventory_amt":13971972},
+{"sku_code":"A21008007","sku_name":"몬스터 에너지 울트라 355ml","stock_qty":11357,"inventory_amt":13969110},
+{"sku_code":"A21014869","sku_name":"[배민이지] 아삭매콤한 김치 왕만두 400g","stock_qty":5958,"inventory_amt":13941720},
+{"sku_code":"S0011280","sku_name":"프리메라 비타티놀 바운시 리프트 세럼 30g","stock_qty":654,"inventory_amt":13912542},
+{"sku_code":"A21001301","sku_name":"비비고 사골곰탕 500g","stock_qty":18517,"inventory_amt":13906267},
+{"sku_code":"S0016755","sku_name":"오리온 비쵸비 말차쇼콜라 125g","stock_qty":8271,"inventory_amt":13779486},
+{"sku_code":"S0008270","sku_name":"썬키스트 감귤 쥬스 1.5L","stock_qty":9056,"inventory_amt":13756064},
+{"sku_code":"S0007294","sku_name":"구달 청귤비타C 잡티흔적케어 겔마스크 기획세트 5매","stock_qty":1210,"inventory_amt":13750440},
+{"sku_code":"S0012501","sku_name":"국내산 영광 법성포 참조기 160g(2미)","stock_qty":3436,"inventory_amt":13744000},
+{"sku_code":"A21002360","sku_name":"하겐다즈 초콜릿파인트 473ml","stock_qty":2219,"inventory_amt":13742267},
+{"sku_code":"S0008279","sku_name":"[배민이지] 1인분씩 포장해 간편한 우동면 230g 5입","stock_qty":7217,"inventory_amt":13712300},
+{"sku_code":"S0014714","sku_name":"하겐다즈 초콜릿 브라우니 파인트 403ml","stock_qty":2573,"inventory_amt":13636900},
+{"sku_code":"S0007692","sku_name":"풀무원 아임리얼 100 고농축 블루베리 120ml 24입","stock_qty":1162,"inventory_amt":13630260},
+{"sku_code":"A21006795","sku_name":"오리온 오징어땅콩 202g","stock_qty":8731,"inventory_amt":13629091},
+{"sku_code":"A21006788","sku_name":"오리온 썬칩 오리지널 135g","stock_qty":10008,"inventory_amt":13620888},
+{"sku_code":"S0015775","sku_name":"베키아에누보 머쉬룸 크림 스프 180g","stock_qty":11368,"inventory_amt":13584760},
+{"sku_code":"S0015241","sku_name":"나랑드사이다 그린애플 제로 245ml×6입","stock_qty":7746,"inventory_amt":13555500},
+{"sku_code":"S0015790","sku_name":"롯데 카스타드 Cake 말차&딸기 12입 288g","stock_qty":3913,"inventory_amt":13523328},
+{"sku_code":"S0012923","sku_name":"고메 소바바치킨 레드핫 순살 375g","stock_qty":3118,"inventory_amt":13488468},
+{"sku_code":"S0013707","sku_name":"롯데 프리미엄 월드콘 초코브라우니 아이스크림 160ml","stock_qty":14987,"inventory_amt":13488300},
+{"sku_code":"S0014929","sku_name":"페리오 46cm 고불소 롱래스팅 치약 아이스민트120g 4입","stock_qty":2028,"inventory_amt":13409136},
+{"sku_code":"A21001775","sku_name":"농심 새우깡 90g","stock_qty":15388,"inventory_amt":13387560},
+{"sku_code":"S0003000","sku_name":"햇반 작은공기 130g 12입","stock_qty":2027,"inventory_amt":13372119},
+{"sku_code":"A21019797","sku_name":"[배민이지] 부산식 돼지수육국밥 700g","stock_qty":5890,"inventory_amt":13370300},
+{"sku_code":"A21010880","sku_name":"엘제이드 얼린 생 수박주스 410ml","stock_qty":5463,"inventory_amt":13351572},
+{"sku_code":"S0015111","sku_name":"셀퓨전씨 쿨링 썬 패치 4회분","stock_qty":2998,"inventory_amt":13302126},
+{"sku_code":"A20001889","sku_name":"특등급 완전미 평택 고시히카리 5kg","stock_qty":647,"inventory_amt":13258971},
+{"sku_code":"A21020683","sku_name":"[배민이지] 진한 사골곰탕 500g","stock_qty":18038,"inventory_amt":13239892},
+{"sku_code":"S0007473","sku_name":"[배민이지] 통참깨 100% 참기름 180ml","stock_qty":3300,"inventory_amt":13200000},
+{"sku_code":"S0015230","sku_name":"롯데 크런키 초코바 두바이st 피스타치오맛 285g","stock_qty":2200,"inventory_amt":13200000},
+{"sku_code":"S0016288","sku_name":"페리오 효소의발견 1450 고불소 치약 시그니처민트 100g 3입","stock_qty":1866,"inventory_amt":13129176},
+{"sku_code":"A21012383","sku_name":"라라스윗 저당 생우유 모나카 아이스크림 4입 560ml","stock_qty":3193,"inventory_amt":13097686},
+{"sku_code":"S0006250","sku_name":"그린몬스터 혈당관리 다이어트 하루 컷 28정 (28일분)","stock_qty":1659,"inventory_amt":13064625},
+{"sku_code":"A21019853","sku_name":"코카콜라 190ml","stock_qty":26103,"inventory_amt":13051500},
+{"sku_code":"S0009962","sku_name":"하기스 NEW 네이처메이드 팬티형 기저귀 5단계 남아 44매","stock_qty":508,"inventory_amt":13050012},
+{"sku_code":"S0014747","sku_name":"라브아 퍼퓸 실내 젤 탈취제 버베나&민트 250g","stock_qty":1858,"inventory_amt":13006000},
+{"sku_code":"A21006179","sku_name":"아몬드브리즈 언스위트 950ml","stock_qty":5544,"inventory_amt":12989592},
+{"sku_code":"A20002349","sku_name":"산수골목장 한돈 냉동 옛날삼겹살 500g (1등급 이상)","stock_qty":1560,"inventory_amt":12948000},
+{"sku_code":"S0012670","sku_name":"[배민이지] 48시간 얼려 단단한 큐브얼음 3kg","stock_qty":7067,"inventory_amt":12918476},
+{"sku_code":"S0010293","sku_name":"햇반 잡곡밥 130g 6개입","stock_qty":3376,"inventory_amt":12879440},
+{"sku_code":"A20002476","sku_name":"농협목우촌 무항생제 IQF 닭가슴살 1kg","stock_qty":2217,"inventory_amt":12858600},
+{"sku_code":"S0011284","sku_name":"프리메라 마일드 앤 퍼펙트 페이셜 필링 150ml","stock_qty":785,"inventory_amt":12845740},
+{"sku_code":"A21017614","sku_name":"[배민이지] 갓 짜낸 1급A 우유 900ml","stock_qty":8202,"inventory_amt":12836130},
+{"sku_code":"A21006119","sku_name":"오리온 왕고래밥 56g","stock_qty":23268,"inventory_amt":12820668},
+{"sku_code":"A21013405","sku_name":"켈로그 첵스초코 570g","stock_qty":3357,"inventory_amt":12770028},
+{"sku_code":"S0007911","sku_name":"롯데 스크류바 미니 300ml","stock_qty":4515,"inventory_amt":12759390},
+{"sku_code":"A20001835","sku_name":"미트엔조이 미국산 우삼겹 600g","stock_qty":1522,"inventory_amt":12749794},
+{"sku_code":"A21006809","sku_name":"부침명장 한입아삭 김치전 300g","stock_qty":5859,"inventory_amt":12725748},
+{"sku_code":"A21016916","sku_name":"오뚜기 토마토케찹 500g","stock_qty":7729,"inventory_amt":12683289},
+{"sku_code":"A21020499","sku_name":"비비고 통새우만두 200g","stock_qty":4182,"inventory_amt":12663096},
+{"sku_code":"A20001143","sku_name":"위너스 고추장 냉장 제육불고기 600g","stock_qty":2944,"inventory_amt":12650368},
+{"sku_code":"S0010945","sku_name":"사미헌 매운 소갈비찜 820g","stock_qty":803,"inventory_amt":12611115},
+{"sku_code":"A20002326","sku_name":"[배민이지] 입자 그대로 살린 국산 다진마늘 150g","stock_qty":4651,"inventory_amt":12604210},
+{"sku_code":"A20003166","sku_name":"안심한우 2등급 우삼겹 구이용 200g","stock_qty":2040,"inventory_amt":12570480},
+{"sku_code":"A21002600","sku_name":"고메 중화짬뽕 652g","stock_qty":2670,"inventory_amt":12519630},
+{"sku_code":"A21022062","sku_name":"홍익상회 춘천 양념 닭갈비 500g (닭:국내산)","stock_qty":4103,"inventory_amt":12510047},
+{"sku_code":"A21017334","sku_name":"[배민이지] 식감좋은 발효곤약밥 145g","stock_qty":12072,"inventory_amt":12470376},
+{"sku_code":"A21001721","sku_name":"롯데 빼빼로 아몬드 37g","stock_qty":12988,"inventory_amt":12468480},
+{"sku_code":"A21002040","sku_name":"한양 오징어숏다리 20g","stock_qty":10379,"inventory_amt":12454800},
+{"sku_code":"A21021391","sku_name":"[배민이지] 국내산 고춧가루 200g (국물/양념용)","stock_qty":2199,"inventory_amt":12424350},
+{"sku_code":"S0007972","sku_name":"한끼통살 닭가슴살 인기맛 10+2 기획 세트","stock_qty":1015,"inventory_amt":12405330},
+{"sku_code":"A21008056","sku_name":"웅진 초록매실 1.5L","stock_qty":10685,"inventory_amt":12373230},
+{"sku_code":"S0016753","sku_name":"오리온 후레쉬베리 펑리수맛 360g","stock_qty":3707,"inventory_amt":12355431},
+{"sku_code":"S0007434","sku_name":"밀크바오밥 선스프레이 SPF50+ PA++++ 150ml","stock_qty":2898,"inventory_amt":12316500},
+{"sku_code":"S0000188","sku_name":"켈로그 콘푸로스트 다크초코 550g","stock_qty":3099,"inventory_amt":12250347},
+{"sku_code":"S0014691","sku_name":"뷰카 오브제 초미세 탄력모 칫솔 18개입","stock_qty":2278,"inventory_amt":12237416},
+{"sku_code":"S0013821","sku_name":"풀무원 생만두 고기미나리 400g","stock_qty":4906,"inventory_amt":12235564},
+{"sku_code":"A21002877","sku_name":"유가네 닭갈비 볶음밥 210g","stock_qty":8110,"inventory_amt":12213660},
+{"sku_code":"S0016644","sku_name":"신라면 로제 큰사발면 108g","stock_qty":11002,"inventory_amt":12212220},
+{"sku_code":"S0012556","sku_name":"[배민이지] 끓는 물 1분! 간편 파스타면 1인분 200g","stock_qty":23173,"inventory_amt":12212171},
+{"sku_code":"S0013651","sku_name":"손질되어 간편한 서해안 알이꽉찬 암꽃게 1kg","stock_qty":723,"inventory_amt":12196287},
+{"sku_code":"A20000735","sku_name":"Dole 스위티오 바나나 (650g내외)","stock_qty":5950,"inventory_amt":12155850},
+{"sku_code":"A21011896","sku_name":"매일바이오 무가당 그릭요거트 400g","stock_qty":4722,"inventory_amt":12107208},
+{"sku_code":"S0002254","sku_name":"글루어트 베지 스타터 3.6g×30포","stock_qty":1212,"inventory_amt":12098184},
+{"sku_code":"S0015955","sku_name":"스키니피그 제로파인바 아이스크림 3입 225ml","stock_qty":6300,"inventory_amt":12051900},
+{"sku_code":"S0015244","sku_name":"CLOOP 애사비소다 제주감귤 제로 500ml","stock_qty":17709,"inventory_amt":12042120},
+{"sku_code":"S0013193","sku_name":"노티드 스트로베리 베어 케이크 175g","stock_qty":989,"inventory_amt":12042064}
+];
+</script>
+<script>
+/* ============ 유틸 ============ */
+const nf = new Intl.NumberFormat('ko-KR');
+const n0 = v => (v==null||isNaN(v)) ? '-' : nf.format(Math.round(v));
+const p1 = v => (v==null||isNaN(v)) ? '-' : Number(v).toFixed(1);
+const p2 = v => (v==null||isNaN(v)) ? '-' : Number(v).toFixed(2);
+const f = v => v==null ? null : parseFloat(v);
+
+/* ============ 분류 로직 (일일 결품 분석 기준) ============ */
+const CAT_COLOR = {
+  'X':'#E2EFDA','FCST 부족':'#F4B084','공급사 미납 ★★★':'#FFC7CE','공급사 미납':'#FCE4D6',
+  '발주 이력 X':'#FFF2CC','안전일수 확인':'#C6E0B4','칠곡 배분':'#D9E1F2','발주량 체크':'#D9D9D9','상품 점검':'#E4DFEC'
+};
+const CAT_ACTION = {
+  'X':'이관요청 완료','FCST 부족':'FCST 증량 필요','공급사 미납 ★★★':'공급사 긴급 컨택','공급사 미납':'공급사 모니터링',
+  '발주 이력 X':'발주 누락 확인 / 발주 실행','안전일수 확인':'DC→PPC 안전재고 일수 상향','칠곡 배분':'칠곡 DC 배분 점검','발주량 체크':'발주량 상향 검토','상품 점검':'단종/마스터 확인'
+};
+function classify(r){
+  const fcst = r.fcst_qty||0, sale = r.sale_qty||0;
+  const dcStock = (r.ic_avail||0)+(r.cg_avail||0);
+  const rate = r.delivery_rate_2w != null ? f(r.delivery_rate_2w) : null;
+  const po = r.total_po||0, received = r.received||0, ordered = r.ordered||0;
+  const el = r.elapsed;
+  if (sale >= fcst*1.2 && (sale - fcst) >= 20) return 'FCST 부족';
+  if (po <= 1) return '발주 이력 X';
+  if ((ordered > 0 && received === 0) || (el != null && el >= 5)) return '공급사 미납 ★★★';
+  if (rate != null && rate < 70) return '공급사 미납';
+  if (fcst > 0 && sale/fcst >= 0.8 && sale/fcst <= 1.2 && dcStock > 0) return '안전일수 확인';
+  if ((r.ppc_ic||0) >= 50 && (r.ppc_cg||0) === 0 && (r.cg_oos||0) > (r.ic_oos||0)) return '칠곡 배분';
+  if (rate != null && rate >= 95 && dcStock === 0 && r.op_type !== '신선크로스도킹') return '발주량 체크';
+  return 'X';
+}
+function buildReason(r, cat){
+  let prefix = '';
+  if (r.ordered > 0 && (r.received||0) === 0) prefix = '★★★ 2주 전량 미납 | ';
+  else if (r.elapsed != null && r.elapsed >= 5) prefix = `★★★ 최근 ${r.elapsed}일간 입고 없음 (${r.last_receive_date}) | `;
+  else if (r.elapsed != null && r.elapsed >= 3) prefix = `★★ ${r.elapsed}일 전 마지막 입고 | `;
+  let body = `2주 발주 ${r.total_po||0}건/${n0(r.ordered||0)}개 납품률 ${r.delivery_rate_2w!=null?p1(r.delivery_rate_2w):'-'}%. `;
+  body += `DC재고 인천 ${n0(r.ic_avail||0)}/칠곡 ${n0(r.cg_avail||0)}. `;
+  body += `PPC 배분: 인천→${r.ppc_ic||0} PPC / 칠곡→${r.ppc_cg||0} PPC. `;
+  let action = CAT_ACTION[cat];
+  if (cat === 'X') action = `이관요청 완료 (인천→${r.ppc_ic||0} PPC / 칠곡→${r.ppc_cg||0} PPC)`;
+  body += `→ ${action}`;
+  if ((r.ppc_ic||0) >= 50 && (r.ppc_cg||0) === 0 && (r.cg_avail||0) > 0) body += ' ⚠️ 칠곡 미배분';
+  return prefix + body;
+}
+
+/* ============ KPI + 차트 ============ */
+function loadTrend(){
+  const area = document.getElementById('kpiArea');
+  const rows = DATA.trend.slice();
+  if (!rows.length) { area.innerHTML = '<div class="empty-line">추이 데이터가 없습니다.</div>'; return; }
+  rows.sort((a,b) => a['일자'] < b['일자'] ? -1 : 1);
+  const last = rows[rows.length-1], prev = rows.length > 1 ? rows[rows.length-2] : null;
+
+  const waTxt = DATA.wa != null ? p2(f(DATA.wa)) : '—';
+  const kpis = [
+    { lbl:'일자', val: last['일자'], unit:'', raw:null },
+    { lbl:'GROSS', val: n0(last['GROSS']), unit:'백만', raw:'GROSS' },
+    { lbl:'전체결품률', val: p2(f(last['전체결품률'])), unit:'%', raw:'전체결품률', pct:true, inverse:true },
+    { lbl:'S/A결품률', val: p2(f(last['SA결품률'])), unit:'%', raw:'SA결품률', pct:true, inverse:true },
+    { lbl:'주문수', val: n0(last['주문수']), unit:'건', raw:'주문수' },
+    { lbl:'폐기금액', val: n0(last['폐기금액']), unit:'백만', raw:'폐기금액', inverse:true },
+    { lbl:'폐기율', val: p2(f(last['폐기율'])), unit:'%', raw:'폐기율', pct:true, inverse:true },
+    { lbl:'재고금액', val: n0(last['재고금액']), unit:'백만', raw:'재고금액' },
+    { lbl:'WA', val: waTxt, unit:'%', raw:null, isWA:true },
+  ];
+  area.innerHTML = '<div class="kpi-grid" style="padding:10px;">' + kpis.map((k,i) => {
+    let delta = '';
+    if (k.raw && prev) {
+      const cur = f(last[k.raw]), pv = f(prev[k.raw]);
+      if (cur != null && pv != null) {
+        const d = cur - pv;
+        const cls = d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
+        const arrow = d > 0 ? '▲' : d < 0 ? '▼' : '—';
+        delta = `<div class="delta ${cls}">${arrow} ${k.pct ? Math.abs(d).toFixed(2)+'%p' : n0(Math.abs(d))} (전일比)</div>`;
+      }
+    }
+    if (k.isWA) delta = `<div class="delta flat">${DATA.wa != null ? '전일 17시 스냅샷 기준' : '조회 시간 초과 (스냅샷 생성 시)'}</div>`;
+    return `<div class="kpi ${i===0?'date-card':''}"><div class="lbl">${k.lbl}</div><div class="val">${k.val}<span class="unit">${k.unit}</span></div>${delta}</div>`;
+  }).join('') + '</div>';
+
+  try { renderCharts(rows); } catch(e) { /* CDN 차단/오프라인 — 차트 생략, 테이블은 정상 표시 */ }
+}
+
+let charts = {};
+function renderCharts(rows){
+  if (typeof Chart === 'undefined') return;
+  document.getElementById('chartArea').style.display = 'grid';
+  Chart.defaults.color = '#8ea0b8';
+  Chart.defaults.borderColor = 'rgba(142,160,184,0.12)';
+  const labels = rows.map(r => r['일자'].slice(5).replace('-','/'));
+  const common = {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { labels: { boxWidth: 10, font: { size: 10.5 } } } },
+    scales: { x: { ticks: { font: { size: 10 } }, grid: { display: false } } }
+  };
+  Object.values(charts).forEach(c => c.destroy());
+
+  charts.oos = new Chart(document.getElementById('chartOOS'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'S/A결품률(%)', data: rows.map(r => f(r['SA결품률'])), borderColor: '#ff6b5e', backgroundColor: '#ff6b5e22', tension: .3, pointRadius: 2.5, borderWidth: 2 },
+      { label: '전체결품률(%)', data: rows.map(r => f(r['전체결품률'])), borderColor: '#8ea0b8', backgroundColor: '#8ea0b822', tension: .3, pointRadius: 2.5, borderWidth: 2, borderDash: [4,3] }
+    ]},
+    options: { ...common, scales: { ...common.scales, y: { ticks: { callback: v => v + '%', font: { size: 10 } } } } }
+  });
+
+  charts.disc = new Chart(document.getElementById('chartDiscard'), {
+    data: { labels, datasets: [
+      { type: 'bar', label: '폐기금액(백만)', data: rows.map(r => f(r['폐기금액'])), backgroundColor: '#3b82f6', yAxisID: 'y1', borderRadius: 3, order: 1 },
+      { type: 'line', label: '폐기율(%)', data: rows.map(r => f(r['폐기율'])), borderColor: '#ffb454', backgroundColor: '#ffb45422', tension: .3, pointRadius: 2.5, borderWidth: 2, yAxisID: 'y', order: 2 }
+    ]},
+    options: { ...common, scales: { ...common.scales,
+      y: { position: 'left', ticks: { callback: v => v + '%', font: { size: 10 } } },
+      y1: { position: 'right', grid: { display: false }, ticks: { font: { size: 10 } } } } }
+  });
+
+  charts.inv = new Chart(document.getElementById('chartInv'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: '전사재고금액(백만)', data: rows.map(r => f(r['재고금액'])), borderColor: '#2ee6a8', backgroundColor: '#2ee6a818', fill: true, tension: .3, pointRadius: 2.5, borderWidth: 2 }
+    ]},
+    options: { ...common, scales: { ...common.scales, y: { ticks: { callback: v => nf.format(v), font: { size: 10 } } } } }
+  });
+}
+
+/* ============ 결품 TOP ============ */
+function loadOOS(){
+  const area = document.getElementById('oosArea');
+  const base = DATA.oosBase;
+  document.getElementById('oosCnt').textContent = base.length + ' SKU';
+  if (!base.length) { area.innerHTML = '<div class="empty-line">결품 30건 이상 S/A SKU가 없습니다. 👍</div>'; return; }
+
+  const idx = {};
+  base.forEach(r => idx[r.sku_code] = { ...r });
+  DATA.sellable.forEach(r => { if (idx[r.code]) idx[r.code].sellable_days = r.sellable_days; });
+  DATA.delivery.forEach(r => { if (idx[r.sku_code]) Object.assign(idx[r.sku_code], r); });
+  DATA.fcstSales.forEach(r => { if (idx[r.sku_code]) Object.assign(idx[r.sku_code], r); });
+  DATA.dcStock.forEach(r => { if (idx[r.sku_code]) Object.assign(idx[r.sku_code], r); });
+  DATA.ppc.forEach(r => {
+    if (!idx[r.sku_code]) return;
+    if (r.from_dc === '인천') { idx[r.sku_code].ppc_ic = r.dest_ppc; }
+    else if (r.from_dc === '칠곡') { idx[r.sku_code].ppc_cg = r.dest_ppc; }
+  });
+  DATA.upcoming.forEach(r => {
+    if (!idx[r.sku_code]) return;
+    if (r.dc === '인천') { idx[r.sku_code].ic_in_qty = r.ord_qty; idx[r.sku_code].ic_in_date = r.receiving_date; }
+    else if (r.dc === '칠곡') { idx[r.sku_code].cg_in_qty = r.ord_qty; idx[r.sku_code].cg_in_date = r.receiving_date; }
+  });
+
+  const todayMs = new Date(TODAY).getTime();
+  const list = Object.values(idx).map(r => {
+    r.elapsed = r.last_receive_date ? Math.round((todayMs - new Date(r.last_receive_date).getTime())/86400000) : null;
+    r.cat = classify(r);
+    r.reason = buildReason(r, r.cat);
+    r.action = r.cat === 'X' ? `이관요청 완료 (인천→${r.ppc_ic||0} PPC / 칠곡→${r.ppc_cg||0} PPC)` : CAT_ACTION[r.cat];
+    return r;
+  }).sort((a,b) => b.oos_cnt - a.oos_cnt);
+
+  const H = ['sku no','2depth','상품명','등급','판매가능일수','운영타입','결품합계','결품률','인천결품','칠곡결품','2주 납품률','전날 FCST','전날 매출','마지막 입고일','경과일','인천 입고예정량','인천 입고예정일','칠곡 입고예정량','칠곡 입고예정일','사유','점검 카테고리','조치 메모'];
+  let html = '<div class="tbl-wrap"><table><thead><tr>' + H.map(h => `<th>${h}</th>`).join('') + '</tr></thead><tbody>';
+  list.forEach(r => {
+    const lateCls = (r.elapsed != null && r.elapsed >= 5) ? 'late' : 'ctr';
+    html += `<tr>
+      <td class="ctr">${r.sku_code}</td>
+      <td class="ctr">${r.depth2||'-'}</td>
+      <td class="name" title="${r.sku_name}">${r.sku_name}</td>
+      <td class="ctr">${r.grade}</td>
+      <td class="num">${r.sellable_days ?? '-'}</td>
+      <td class="ctr">${r.op_type}</td>
+      <td class="oos-sum">${r.oos_cnt}</td>
+      <td class="num">${p1(r.oos_rate)}</td>
+      <td class="num">${r.ic_oos}</td>
+      <td class="num">${r.cg_oos}</td>
+      <td class="num">${r.delivery_rate_2w != null ? p1(r.delivery_rate_2w) : '-'}</td>
+      <td class="num">${n0(r.fcst_qty)}</td>
+      <td class="num">${n0(r.sale_qty)}</td>
+      <td class="${lateCls}">${r.last_receive_date || '-'}</td>
+      <td class="${lateCls}">${r.elapsed ?? '-'}</td>
+      <td class="num">${r.ic_in_qty != null ? n0(r.ic_in_qty) : '-'}</td>
+      <td class="ctr">${r.ic_in_date || '-'}</td>
+      <td class="num">${r.cg_in_qty != null ? n0(r.cg_in_qty) : '-'}</td>
+      <td class="ctr">${r.cg_in_date || '-'}</td>
+      <td class="reason">${r.reason}</td>
+      <td class="ctr"><span class="cat" style="background:${CAT_COLOR[r.cat]||'#eee'}">${r.cat}</span></td>
+      <td style="background:${CAT_COLOR[r.cat]||'#eee'}; font-size:11.5px;">${r.action}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  area.innerHTML = html;
+}
+
+/* ============ 폐기 TOP ============ */
+function loadDiscard(){
+  const area = document.getElementById('discArea');
+  const rows = DATA.discardTop;
+  document.getElementById('discCnt').textContent = rows.length + ' SKU';
+  if (!rows.length) { area.innerHTML = '<div class="empty-line">폐기금액 50만원 이상 SKU가 없습니다. 👍</div>'; return; }
+  let html = '<div class="tbl-wrap"><table><thead><tr><th>sku no</th><th>상품명</th><th>판매가능일수</th><th>GROSS(원)</th><th>폐기금액(원)</th><th>폐기율</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    html += `<tr>
+      <td class="ctr">${r.sku_code}</td>
+      <td class="name" title="${r.sku_name||''}">${r.sku_name||'-'}</td>
+      <td class="num">${r.sellable_days ?? '-'}</td>
+      <td class="num">${n0(r.gross_amt)}</td>
+      <td class="num" style="font-weight:700; color:#c0392b;">${n0(r.discard_amt)}</td>
+      <td class="num">${r.discard_rate != null ? p1(r.discard_rate)+'%' : '-'}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  area.innerHTML = html;
+}
+
+/* ============ 재고 TOP ============ */
+function loadStock(){
+  const area = document.getElementById('invArea');
+  const rows = DATA.stockTop || [];
+  document.getElementById('invCnt').textContent = rows.length + ' SKU';
+  if (!rows.length) { area.innerHTML = '<div class="empty-line">재고금액 500만원 이상 SKU가 없습니다.</div>'; return; }
+  let html = '<div class="tbl-wrap"><table><thead><tr><th>#</th><th>sku no</th><th>상품명</th><th>수량</th><th>재고금액(원)</th></tr></thead><tbody>';
+  rows.forEach((r, i) => {
+    html += `<tr>
+      <td class="ctr" style="color:#8a93a6;">${i+1}</td>
+      <td class="ctr">${r.sku_code}</td>
+      <td class="name" title="${r.sku_name||''}">${r.sku_name||'-'}</td>
+      <td class="num">${n0(r.stock_qty)}</td>
+      <td class="num" style="font-weight:700;">${n0(r.inventory_amt)}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  area.innerHTML = html;
+}
+
+/* ============ 시작 ============ */
+loadTrend();
+loadOOS();
+loadDiscard();
+loadStock();
+</script>
+</body>
+</html>
